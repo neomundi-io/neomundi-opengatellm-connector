@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Callable, Protocol
 
+from opengatellm_neomundi.cursor_store import CursorStore, InMemoryCursorStore
 from opengatellm_neomundi.models import UsageRow
 from opengatellm_neomundi.sink import MeasurementSink, SubmissionResult
 
@@ -80,6 +81,11 @@ class UsageTablePoller:
     "measurement backend unreachable" refusal in INTEGRATION.yaml). A row
     that is cleanly refused (e.g. no token usage) still advances the
     cursor: it was correctly handled, not lost.
+
+    With no `cursor_store`, the cursor lives in memory only and a process
+    restart replays every row from `after` (or the beginning of time) --
+    fine for a one-shot test instance, not for anything billed. Pass a
+    `FileCursorStore` (see cursor_store.py) to persist it across restarts.
     """
 
     def __init__(
@@ -90,6 +96,7 @@ class UsageTablePoller:
         connect: Callable[[str], _Connection] | None = None,
         batch_size: int = 500,
         after: tuple[datetime, str] = (datetime.min, ""),
+        cursor_store: CursorStore | None = None,
     ) -> None:
         if connect is None:
             if dsn is None:
@@ -101,7 +108,9 @@ class UsageTablePoller:
         self._sink = sink
         self._connect = connect
         self._batch_size = batch_size
-        self._after = after
+        self._cursor_store = cursor_store if cursor_store is not None else InMemoryCursorStore()
+        loaded = self._cursor_store.load()
+        self._after = loaded if loaded is not None else after
 
     def run_once(self) -> PollResult:
         conn = self._connect(self._dsn)  # type: ignore[arg-type]
@@ -125,6 +134,7 @@ class UsageTablePoller:
             result = self._sink.submit(row)  # raises -> cursor stays, caller retries
             (submitted if result.submitted else refused).append(result)
             self._after = (row.created, row.id)
+            self._cursor_store.save(self._after)
 
         return PollResult(
             rows_read=len(rows),

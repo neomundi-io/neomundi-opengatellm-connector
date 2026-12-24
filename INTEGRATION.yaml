@@ -41,7 +41,7 @@ evidence:
   # (ubuntu/windows/macos x Python 3.12/3.13) -- see
   # https://github.com/neomundi-io/neomundi-opengatellm-connector/actions/runs/51533576341
   level: e1
-  offline_tests: 12
+  offline_tests: 19
   real_observations: 0
   observations_verified_persisted: 0
   proof: null

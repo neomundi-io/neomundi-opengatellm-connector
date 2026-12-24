@@ -4,6 +4,7 @@ from datetime import datetime
 
 import pytest
 
+from opengatellm_neomundi.cursor_store import FileCursorStore
 from opengatellm_neomundi.poller import UsageTablePoller
 from opengatellm_neomundi.sink import SubmissionResult
 
@@ -103,3 +104,29 @@ def test_refused_row_still_advances_the_cursor():
 def test_requires_dsn_when_no_fake_connect_is_injected():
     with pytest.raises(ValueError):
         UsageTablePoller(dsn=None, sink=_FakeSink())
+
+
+def test_cursor_survives_a_simulated_restart_via_file_store(tmp_path):
+    cursor_path = tmp_path / "cursor.json"
+    fake_conn = _FakeConnection([_ROW_1, _ROW_2])
+    sink = _FakeSink()
+    poller = UsageTablePoller(
+        dsn=None,
+        sink=sink,
+        connect=lambda _dsn: fake_conn,
+        cursor_store=FileCursorStore(cursor_path),
+    )
+
+    poller.run_once()
+
+    # A brand new poller instance, as a restarted process would create,
+    # must resume from the persisted cursor -- not from the beginning.
+    fake_conn_2 = _FakeConnection([])  # nothing new on the real server
+    restarted_poller = UsageTablePoller(
+        dsn=None,
+        sink=_FakeSink(),
+        connect=lambda _dsn: fake_conn_2,
+        cursor_store=FileCursorStore(cursor_path),
+    )
+
+    assert restarted_poller._after == (datetime(2026, 12, 24, 10, 0, 5), "row-2")

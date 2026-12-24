@@ -24,3 +24,17 @@
   confirmed green on all 6 matrix legs (ubuntu/windows/macos × Python
   3.12/3.13), not just the local run. E2 needs real execution against a
   running OpenGateLLM instance — blocked on infra, not engineering.
+- `docs/QUALIFICATION_PLAN.md`: the five mission qualification axes
+  (non-intrusion, traceability, resilience, no regression, performance)
+  written as a falsifiable protocol, before any test instance exists —
+  nothing in it is a result.
+- `cursor_store.py` (`CursorStore`, `InMemoryCursorStore`,
+  `FileCursorStore`): closes a resilience gap the qualification plan
+  named while writing it — `UsageTablePoller` now persists its cursor
+  after each confirmed row, so a process restart resumes instead of
+  replaying everything. 7 new offline tests (19 total, still green
+  locally; CI re-run pending on this branch).
+- `docs/USE_CASE_DRAFT.md`: drafts the eventual public Use Case catalogue
+  entry, explicitly marked not-for-publication until a real DINUM
+  engagement is confirmed — see the file for why publishing it now would
+  itself violate the mission's own constraint.
