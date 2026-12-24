@@ -252,22 +252,79 @@ official `compose.example.yml`'s `api`/`db-migrate` services carry no
 `env_file: .env` is added to those two services explicitly — done on
 this deployment's `compose.yml`, not upstream.
 
-**Readback**: `NeoMundiClient.verify(request_id)` returned `valid=None`
-for all 5 — per its own documented contract this means "no RGC contract
-was ever issued for this observation" (a 404), not "verification
-failed"; issuing one is a separate TIER_03-restricted call this
-qualification did not make. No production-reachable endpoint for
-independently re-fetching a single observation by `request_id` was found
-(`GET /v1/reports/snapshot` is documented as unreachable in production by
-the guard script itself; `GET /v1/audit/{request_id}` and
-`GET /v1/audit?request_id=` both 404). Persistence is therefore evidenced
-by the production API's own synchronous response to each call (HTTP 200,
-a server-issued `request_id`, `measurement_version: 3.8.0`), not by an
-independent second read. Named as an open item in
-`evidence/e2_qualification_20261224T140600Z.json`, not hidden.
+**Readback, closed the same day** (see §10): `GET /v1/govern/{request_id}`
+independently re-fetches a stored observation — undocumented in the
+SDK's own method list, found by trying the REST-symmetric counterpart of
+the write route. All 5 re-fetched, `latency_ms` matching the submission
+exactly for every one.
 
 Full proof: `evidence/e2_qualification_20261224T140600Z.json`. Image
 digest actually running:
 `ghcr.io/etalab-ia/opengatellm/api@sha256:963c281a0d883ca32b0819f4f5c86227acc291e950f648395ddbae5e20ed45b9`
 (revision `237a9dfc04a8a85a0c00cb28f9a9f33ed51be27b`) — read from the
 image itself, never from the `:latest` tag, per `CLAUDE.md`.
+
+## 10. Continued qualification, same day — infra hardening, readback closed, a fourth real bug
+
+Per the mission's continuation (preparation for the 2027-01-13 DINUM
+meeting): the instance is kept running through that date; the three
+open pull requests (this repo's #1-#3, consolidated into #4, plus
+`neomundi-technical-architecture` #460/#461) were audited and merged
+after fixing what CI actually caught, not by overriding it.
+
+**Independent readback, closed**: `GET /v1/govern/{request_id}` — see
+§9 above and `evidence/e2_qualification_20261224T140600Z.json` →
+`readback` for the full method search (five routes tried, one works,
+four honestly documented as not working for this and why).
+
+**A fourth real bug, found by re-checking container health, not by
+review**: `opengatellm-playground-1` came up `unhealthy` after the
+instance had been running an hour. Its logs: `Unable to connect to
+Redis: invalid username-password pair or user is disabled.` Root cause,
+confirmed by reading `playground/rxconfig.py` and
+`playground/app/core/configuration/_configuration.py`: the playground
+service reads `dependencies.redis.url` from `/config.yml` (default path
+`../config.yml`, overridable by `CONFIG_FILE`), exactly like `api` and
+`db-migrate` — but unlike those two, `compose.example.yml`'s
+`playground` service has **neither** the config volume mount **nor**
+`env_file: .env`. With a non-default `REDIS_PASSWORD` (this deployment
+never used `changeme`), the playground's Redis connection has no way to
+learn the real password. Fixed on this deployment's own `compose.yml`
+(added both `env_file: .env` and the config volume mount to
+`playground`, mirroring `api`/`db-migrate`) — not upstream. Confirmed:
+all 5 containers `healthy` after the fix, `GET /v1/chat/completions`
+still works, no data lost.
+
+**Security hardening applied, each verified not just asserted**:
+- `ufw` was **inactive** — the only thing preventing public exposure of
+  Postgres/Redis/OpenFGA/the API was the `127.0.0.1:` port binding in
+  `compose.yml` (correct, but a single control, not defense-in-depth).
+  Enabled `ufw` (default deny incoming, allow outgoing, SSH allowed) —
+  confirmed SSH and `GET /health` both still reachable immediately
+  after, so this did not lock out access or break the app.
+- SSH confirmed key-only (`sshd -T`: `passwordauthentication no`,
+  `pubkeyauthentication yes`, `kbdinteractiveauthentication no`,
+  `permitrootlogin without-password`), one key in `authorized_keys`.
+  `fail2ban` is not installed — a real, minor residual gap (SSH
+  brute-force rate-limiting), but password auth is already disabled, so
+  the primary attack vector this would mitigate does not exist here.
+- **Real-only DB access gap, found and closed** (see §9, "non-intrusion"
+  axis): the first E2 run connected as the Postgres superuser. A
+  dedicated `ro_user` role (`GRANT SELECT` on `usage` only) was created;
+  raw SQL `INSERT`/`DELETE` against it both returned `permission denied
+  for table usage` from Postgres itself, and `UsageTablePoller` was
+  re-run successfully under that same role.
+
+**Cost, from OVHcloud's own public (unauthenticated) catalog, not
+estimated from memory**: `c3-8.consumption` = €0.0913/hour excl. tax
+(`https://api.ovh.com/1.0/order/catalog/public/cloud?ovhSubsidiary=FR`,
+queried 2026-12-24, addon `planCode` match, `formattedPrice: "0.09 €"`).
+Retained through 2027-01-13 23:59 UTC ≈ 490 hours ≈ **€53.71 incl. VAT**
+(**€44.76 excl.**) for compute alone; storage/bandwidth for this flavor
+tier are negligible at this traffic level. This is a catalog-price
+estimate, not a verified invoice line: the provisioning API token was
+revoked (§6) and not recreated, so the account-authenticated billing API
+could not be queried this session. No other NeoMundi-owned OVHcloud
+resource was touched; `neomundi-ci-01` and `neomundi-lab-exec-01`
+(pre-existing, same `NeoMundi-Lab` project) were identified during
+inventory and left untouched throughout.

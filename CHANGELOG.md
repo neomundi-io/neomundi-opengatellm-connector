@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased (continued, 2026-12-24 afternoon)
+
+- **Independent readback closed.** `GET /v1/govern/{request_id}`
+  (undocumented in the SDK) independently re-fetches a stored
+  observation. All 5 real observations re-confirmed, `latency_ms`
+  matching the submission exactly. `observations_verified_persisted`
+  raised 0 → 5 in `INTEGRATION.yaml` and in the evidence file.
+- **Fourth real bug, found by re-checking container health**:
+  `playground` came up `unhealthy` (`Unable to connect to Redis:
+  invalid username-password pair`) — upstream `compose.example.yml`
+  never gives that service a path to the real `REDIS_PASSWORD`. Fixed
+  on this deployment's own `compose.yml`.
+- **Infra hardening**: `ufw` enabled (was inactive — port-binding to
+  `127.0.0.1` was the only control); confirmed SSH key-only, no lockout.
+  Dedicated `ro_user` Postgres role created and confirmed to refuse
+  writes; the real poller re-run successfully under it.
+- Audited and merged all open PRs (#1-#3 superseded by #4, now merged;
+  `neomundi-technical-architecture` #460 and #461 fixed — a genuine dead
+  link `registre_controles.py` control 6 correctly refused — and
+  merged).
+- Cost estimate for keeping the instance through 2027-01-13: **~€53.71
+  incl. VAT**, from OVHcloud's own public catalog price for `c3-8`
+  (€0.0913/h excl. tax), not a guess.
+
 ## Unreleased
 
 - Repository created. Scaffolded from `neomundi-integrations/templates/integration/`,
