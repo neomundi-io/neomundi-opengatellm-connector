@@ -97,7 +97,7 @@ before pointing this at a busy gateway.
 
 | | |
 |---|---|
-| Offline test suite | 12 tests, green locally (Python 3.12, Windows) — CI matrix (Linux/macOS/Windows × 3.12/3.13) added, not yet confirmed green remotely |
+| Offline test suite | 12 tests, green on all 6 CI matrix legs (Linux/macOS/Windows × Python 3.12/3.13) — [run 51533576341](https://github.com/neomundi-io/neomundi-opengatellm-connector/actions/runs/51533576341), 2026-12-24 |
 | Real execution | 0 observations — no test instance deployed yet |
 | Self-hosted OpenGateLLM test instance | Not deployed yet (OVHcloud Public Cloud, pending a scoped provisioning credential — see project tracker) |
 | Maturity | experimental |

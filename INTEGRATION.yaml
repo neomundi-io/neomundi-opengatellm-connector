@@ -37,7 +37,10 @@ evidence:
   # there is no real execution proof under evidence/. Do not raise this
   # field until evidence/ actually contains one -- see check_conformance.py
   # in neomundi-integrations for what e2 is checked against.
-  level: e0
+  # e1 reached 2026-12-24: CI run 51533576341 green on all 6 matrix legs
+  # (ubuntu/windows/macos x Python 3.12/3.13) -- see
+  # https://github.com/neomundi-io/neomundi-opengatellm-connector/actions/runs/51533576341
+  level: e1
   offline_tests: 12
   real_observations: 0
   observations_verified_persisted: 0

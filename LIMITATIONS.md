@@ -81,9 +81,10 @@ qualified result.
 
 ## 6. Maturity
 
-12 offline tests (green locally; CI matrix added but not yet confirmed
-green remotely), 0 real observations. This repository is at the design and
-scaffolding stage, matching the conventions used across NeoMundi's
-connector catalogue (`neomundi-integrations`) but not yet meeting its bar
-for any evidence level above E0 — E1 requires green **across platforms**,
-which is what the CI matrix is for, not a local run alone.
+12 offline tests, green on all 6 CI matrix legs (Linux/macOS/Windows ×
+Python 3.12/3.13 — run 51533576341, 2026-12-24), 0 real observations.
+Evidence level **E1**: offline tests, green across platforms. Reaching
+**E2** requires real execution against a running OpenGateLLM instance with
+a committed proof under `evidence/` — blocked on the OVHcloud provisioning
+credential described in docs/ARCHITECTURE_DECISION.md §6, not on more
+engineering here.

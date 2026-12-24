@@ -19,3 +19,8 @@
   (Linux/macOS/Windows × Python 3.12/3.13).
 - `examples/01_dry_run.py`: runnable, offline demonstration of one poll
   cycle against in-memory fakes — explicitly not a measured result.
+- Evidence level raised **E0 → E1**: CI run
+  [51533576341](https://github.com/neomundi-io/neomundi-opengatellm-connector/actions/runs/51533576341)
+  confirmed green on all 6 matrix legs (ubuntu/windows/macos × Python
+  3.12/3.13), not just the local run. E2 needs real execution against a
+  running OpenGateLLM instance — blocked on infra, not engineering.
