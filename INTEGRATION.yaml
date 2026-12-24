@@ -33,18 +33,25 @@ evidence:
   # E0 nothing yet · E1 offline tests · E2 + real execution against
   # production · E3 + independently reproduced.
   #
-  # Still e0: no self-hosted OpenGateLLM instance has been stood up yet, so
-  # there is no real execution proof under evidence/. Do not raise this
-  # field until evidence/ actually contains one -- see check_conformance.py
-  # in neomundi-integrations for what e2 is checked against.
   # e1 reached 2026-12-24: CI run 51533576341 green on all 6 matrix legs
   # (ubuntu/windows/macos x Python 3.12/3.13) -- see
   # https://github.com/neomundi-io/neomundi-opengatellm-connector/actions/runs/51533576341
-  level: e1
+  #
+  # e2 reached 2026-12-24: a real self-hosted OpenGateLLM test instance
+  # (OVHcloud GRA11) produced 5 real usage rows from 5 synthetic
+  # requests, read by UsageTablePoller and submitted by MeasurementSink
+  # to the real NeoMundi API (service-verification account, guard
+  # passed) -- 5/5 submitted, 5/5 returned a real server request_id.
+  # observations_verified_persisted is 0: no production-reachable
+  # endpoint for independently re-fetching one observation by
+  # request_id was found this session (see evidence/ readback section
+  # for exactly what was and was not established) -- a named open item,
+  # not a hidden one.
+  level: e2
   offline_tests: 19
-  real_observations: 0
+  real_observations: 5
   observations_verified_persisted: 0
-  proof: null
+  proof: evidence/e2_qualification_20261224T140600Z.json
   cost_chf: 0.0
 
 compatibility:
@@ -54,15 +61,13 @@ compatibility:
     name: OpenGateLLM
     min: "unverified"
     max: "unverified"
-    verified: "unverified"
-    # OpenGateLLM ships no version tag scheme confirmed yet in our audit;
-    # to pin precisely once a test instance exists, against the exact
-    # image digest run (see NEOMUNDI_PRIVATE CLAUDE.md: never trust a tag
-    # alone -- read the served image's revision label).
+    # Confirmed 2026-12-24 against the exact deployed image -- never a
+    # tag, per CLAUDE.md: tags are reused, image revision labels are not.
+    verified: "ghcr.io/etalab-ia/opengatellm/api@sha256:963c281a0d883ca32b0819f4f5c86227acc291e950f648395ddbae5e20ed45b9 (revision 237a9dfc04a8a85a0c00cb28f9a9f33ed51be27b)"
   neomundi_sdk:
     min: "unverified"
-    verified: "unverified"
-  measurement_version_verified: "unverified"
+    verified: "2.3.0"
+  measurement_version_verified: "3.8.0"
 
 value:
   host_keeps: >-
@@ -95,11 +100,14 @@ entrypoint:
   # External and read-only by construction: OpenGateLLM's own code is never
   # imported, patched or modified. See docs/ARCHITECTURE_DECISION.md.
   snippet: |
+    # "postgres" is OpenGateLLM's own default database name (confirmed
+    # 2026-12-24 against compose.example.yml) -- not a placeholder.
     poller = UsageTablePoller(
-        dsn="postgresql://ro_user:***@host:5432/opengatellm",   # read-only role
+        dsn="postgresql://ro_user:***@host:5432/postgres",   # read-only role
         sink=MeasurementSink(base_url="https://api.neomundi.io", api_key=...),
+        cursor_store=FileCursorStore("poller_cursor.json"),  # survives a restart
     )
-    poller.run_once()   # or poller.run_forever(interval_s=30)
+    poller.run_once()   # call again on a schedule for continuous polling
 
 refusals:
   - "A usage row has no prompt_tokens/completion_tokens recorded (provider\
@@ -118,10 +126,11 @@ billing:
   metered: true
   note: >-
     Every submitted observation is a billed measurement against whichever
-    measurement backend is configured; there is no trace-only route. Not
-    yet exercised against a live NeoMundi account for this connector --
-    see docs/ARCHITECTURE_DECISION.md §8 for the verification-account
-    procedure this will follow.
+    measurement backend is configured; there is no trace-only route.
+    Exercised once, 2026-12-24, against the real NeoMundi API via the
+    service-verification account (see docs/ARCHITECTURE_DECISION.md §8):
+    5 observations, tagged role=qualification,
+    excluded_from=pilot_billing_and_analysis -- see evidence/.
 
 links:
   readme: README.md
@@ -134,5 +143,5 @@ links:
   examples: examples/
   evidence: evidence/
 
-delivered: null
+delivered: "2026-12-24"
 last_verified: "2026-12-24"

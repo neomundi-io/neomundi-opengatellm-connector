@@ -31,7 +31,7 @@ class _NeoMundiClientLike(Protocol):
 class SubmissionResult:
     """Outcome of attempting to submit one UsageRow."""
 
-    row_id: str
+    row_id: int
     submitted: bool
     request_id: str | None
     reason: str | None  # set when submitted is False

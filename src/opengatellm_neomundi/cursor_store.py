@@ -1,10 +1,16 @@
 """Where the poll cursor survives a process restart.
 
 Without this, a crash-restart of the poller re-adopts whatever `after`
-default the caller passes in (or the beginning of time) and replays every
-row OpenGateLLM ever wrote -- cheap for a test instance, not acceptable
-once billed submissions are involved. See docs/QUALIFICATION_PLAN.md §2
-(traceability) and §3 (resilience), where this gap was first named.
+default the caller passes in (0, meaning "from the start") and replays
+every row OpenGateLLM ever wrote -- cheap for a test instance, not
+acceptable once billed submissions are involved. See
+docs/QUALIFICATION_PLAN.md §2 (traceability) and §3 (resilience), where
+this gap was first named.
+
+The cursor is `usage.id` alone (a plain auto-increment integer, confirmed
+against a real instance 2026-12-24 -- see poller.py's module docstring),
+not the `(created, id)` pair an earlier revision used before that
+confirmation.
 
 This does not make delivery exactly-once: a crash between a confirmed
 sink.submit() and the following save() still replays that one row on
@@ -15,14 +21,13 @@ smaller one -- which stays named in QUALIFICATION_PLAN.md, not hidden.
 from __future__ import annotations
 
 import json
-from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
 
 class CursorStore(Protocol):
-    def load(self) -> tuple[datetime, str] | None: ...
-    def save(self, cursor: tuple[datetime, str]) -> None: ...
+    def load(self) -> int | None: ...
+    def save(self, cursor: int) -> None: ...
 
 
 class InMemoryCursorStore:
@@ -33,12 +38,12 @@ class InMemoryCursorStore:
     """
 
     def __init__(self) -> None:
-        self._cursor: tuple[datetime, str] | None = None
+        self._cursor: int | None = None
 
-    def load(self) -> tuple[datetime, str] | None:
+    def load(self) -> int | None:
         return self._cursor
 
-    def save(self, cursor: tuple[datetime, str]) -> None:
+    def save(self, cursor: int) -> None:
         self._cursor = cursor
 
 
@@ -52,15 +57,14 @@ class FileCursorStore:
     def __init__(self, path: Path | str) -> None:
         self._path = Path(path)
 
-    def load(self) -> tuple[datetime, str] | None:
+    def load(self) -> int | None:
         if not self._path.exists():
             return None
         data = json.loads(self._path.read_text(encoding="utf-8"))
-        return (datetime.fromisoformat(data["created"]), data["id"])
+        return data["id"]
 
-    def save(self, cursor: tuple[datetime, str]) -> None:
-        created, row_id = cursor
-        payload = json.dumps({"created": created.isoformat(), "id": row_id})
+    def save(self, cursor: int) -> None:
+        payload = json.dumps({"id": cursor})
         tmp_path = self._path.with_suffix(self._path.suffix + ".tmp")
         tmp_path.write_text(payload, encoding="utf-8")
         tmp_path.replace(self._path)

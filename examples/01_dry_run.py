@@ -60,18 +60,21 @@ class _EchoClient:
 
 
 def main() -> None:
+    # Column order and types match the real `usage` schema confirmed
+    # 2026-12-24 (\d usage against a running instance): id is a plain
+    # auto-increment integer, latency/ttft are integer milliseconds.
     fake_rows = [
         (
-            "row-1", datetime(2026, 12, 24, 10, 0, 0), "user-1", "key-1",
-            "router-1", "provider-1", "my-router", "albert-large", "req-1",
-            "/v1/chat/completions", 0.5, 0.1, 200, 100, 28, 128, 0.002,
+            1, datetime(2026, 12, 24, 10, 0, 0), 1, 1,
+            1, 1, "my-router", "albert-large", "req-1",
+            "/v1/chat/completions", 500, 100, 200, 100, 28, 128, 0.002,
             0.0001, 0.00004,
         ),
         (
             # No token usage reported -- this row will be refused, not estimated.
-            "row-2", datetime(2026, 12, 24, 10, 0, 5), "user-1", "key-1",
-            "router-1", "provider-1", "my-router", "albert-large", "req-2",
-            "/v1/chat/completions", 0.3, None, 200, None, None, None, None,
+            2, datetime(2026, 12, 24, 10, 0, 5), 1, 1,
+            1, 1, "my-router", "albert-large", "req-2",
+            "/v1/chat/completions", 300, None, 200, None, None, None, None,
             None, None,
         ),
     ]

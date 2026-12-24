@@ -1,10 +1,10 @@
 # Architecture decision — minimal integration point, and the future autonomous-engine hook
 
-Dated 2026-12-24. Status: decided for design purposes; not yet exercised
-against a running instance. The canonical, consigned copy of this decision
-lives in `neomundi-technical-architecture` (`architecture/`) per the
-permanent consignment rule — this file is the connector-local copy, kept
-in sync by hand until that PR is merged.
+Dated 2026-12-24. Status: **exercised against a real self-hosted
+instance the same day** — see §9. The canonical, consigned copy of this
+decision lives in `neomundi-technical-architecture` (`architecture/`) per
+the permanent consignment rule — this file is the connector-local copy,
+kept in sync by hand until that PR is merged.
 
 ## 1. Why this connector exists
 
@@ -75,11 +75,24 @@ content; the exact DI wiring in `api/dependencies.py` that selects
 `NoOpRequestTracer` vs `LangfuseRequestTracer`; whether any other raw-log
 sink exists beyond what `_requestlogmiddleware.py` was read to confirm.
 
+**Corrected against the live schema, 2026-12-24** (see §9 for how): the
+source read above lists column *names* correctly, but two assumptions
+drawn from it about column *types* were wrong, and only real execution
+caught them. `\d usage` against the running instance shows `id` is a
+plain auto-increment `integer` (not a string/UUID — only `request_id` is
+a UUID-shaped string), as are `user_id`/`key_id`/`router_id`/
+`provider_id`; `latency`/`ttft` are `integer` **milliseconds**, confirmed
+by matching client-measured wall-clock time; `completion_tokens` is
+`double precision` while `prompt_tokens`/`total_tokens` stay `integer`
+(an inconsistency in OpenGateLLM's own schema). The table has **no index
+on `created`** — only `usage_pkey PRIMARY KEY btree(id)` plus indexes on
+`key_id`/`provider_id`/`request_id`/`router_id`/`user_id`. See §9.
+
 ## 3. The decision: read the `usage` table, externally, read-only, post-hoc
 
 **Chosen attachment point: OpenGateLLM's PostgreSQL `usage` table, read
 through a dedicated read-only database role, polled on a cursor over
-`created`.**
+`id`** (not `created` — see §9 for why that changed after real execution).
 
 Why this one, and not the alternatives:
 
@@ -151,17 +164,28 @@ rather than a reimplementation of it.
 Self-hosted via `compose.example.yml` (Postgres + Redis + OpenFGA), on a
 minimal, isolated OVHcloud Public Cloud instance — separate from NeoMundi
 production, separate from the `neomundi-assistant` prototype's own
-resources (different project/resources; billing stays on the same
-NeoMundi OVHcloud Startup account, per Sébastien's explicit authorization
-2026-12-24). Provisioning is blocked on a scoped, short-lived OVHcloud API
-credential (application key / secret / consumer key with Public Cloud
-Compute rights) — the project's existing provisioning credentials
-(`neomundi-assistant/.env`) are empty (prior tokens self-revoke after each
-use, by design — see that repo's `docs/PLAN_PROVISIONING_RAG_OVHCLOUD.md`
-§"Financement confirmé"), and creating a fresh one requires a human login
-at `https://eu.api.ovh.com/createToken/`. This is a real authentication
-blocker, not an engineering one — see the project tracker for the exact
-ask.
+resources (different compute instance in the same `NeoMundi-Lab` project;
+billing stays on the same NeoMundi OVHcloud Startup account, per
+Sébastien's explicit authorization 2026-12-24).
+
+🟢 **Deployed 2026-12-24**: `neomundi-opengatellm-test-01`, flavor `c3-8`
+(4 vCPU / 8 GB, matching the project's existing `neomundi-lab-exec-01`
+sizing), region **GRA11**, image **Ubuntu 24.04 - UEFI** (matching both
+pre-existing instances in the project). A fresh, dedicated SSH keypair
+was generated for this instance alone. Every container port (api,
+playground, openfga, postgres, redis) is bound to `127.0.0.1` only on the
+instance — reachable exclusively via SSH tunnel, never on the instance's
+public IP, as defense in depth beyond the random per-deployment
+passwords. The provisioning API token (application key / secret /
+consumer key, Public Cloud Compute rights only, no `DELETE` beyond
+`instance/*`) was created by Sébastien at
+`https://eu.api.ovh.com/createToken/` and deposited in
+`neomundi-assistant/.env`; it was revoked (`POST /auth/logout`) and the
+revocation **independently confirmed** (a follow-up control call
+returned "This credential is not valid") immediately after the instance
+reached `ACTIVE` and passed its first health check — before any
+qualification traffic was sent, per the instruction to revoke as soon as
+provisioning itself was done.
 
 ## 7. Path to the public catalogue
 
@@ -175,9 +199,75 @@ ready to be made public — see mission step 10.
 
 ## 8. Qualification account
 
-When real execution happens, it will use the `NEOMUNDI_VERIFICATION_KEY`
+Real execution (§9) used the `NEOMUNDI_VERIFICATION_KEY`
 service-verification-account path (per `CLAUDE.md` §"Accès technique de
 vérification"), through `govern-v3/scripts/verification_account_guard.py`
-— never the campaign key (`NEOMUNDI_API_KEY`), consistent with how
-`litellm-neomundi`'s own E2 qualification proof documents its account
+— AUTORISE, offline check, before the first call — never the campaign key
+(`NEOMUNDI_API_KEY`), consistent with how `litellm-neomundi`'s own E2
+qualification proof documents its account
 (`evidence/e2_qualification_20261126T094917Z.json` → `account` field).
+
+## 9. Real execution, 2026-12-24 — E2 reached
+
+Five synthetic, French public-administration-style prompts ("quels
+documents pour renouveler ma carte d'identité", a permit-application
+summary request, a draft email about an incomplete file, RSA supporting
+documents, the difference between an *attestation d'accueil* and a
+long-stay visa — no real citizen data) were sent through the deployed
+instance's `/v1/chat/completions`, routed by OpenGateLLM to the free
+OVHcloud AI Endpoints `Olala-v1.0-mini-7A1B` model (reusing the existing,
+already-authorized `OVHCLOUD_AI_ENDPOINTS_API_KEY` from
+`neomundi-assistant/.env` — inference only, not provisioning, and the
+same free model that account already uses, so nothing new was created or
+spent). All 5 succeeded (HTTP 200), and all 5 produced a real `usage` row.
+
+**Two real bugs found and fixed by this run, not by review:**
+
+1. **Latency unit.** `sink.py` multiplied `usage.latency` by 1000 on an
+   unverified assumption that it was seconds. The real rows read back as
+   2234/2857/6623/8825/9063 against client-measured 2.23s/2.86s/6.62s/
+   8.83s/9.06s — already milliseconds. The multiplication would have
+   inflated every submitted `latency_ms` by 1000×. Removed.
+2. **`id` type and cursor indexing.** `models.py` declared `id: str` and
+   the poller paginated on `(created, id)`, assuming `id` might be a
+   UUID with no inherent order. `\d usage` against the real instance
+   showed `id` is a plain auto-increment `integer`, and — more
+   importantly — **there is no index on `created` at all**, only
+   `usage_pkey PRIMARY KEY btree(id)`. The original query would have
+   forced a sort or sequential scan on every poll as the table grows,
+   exactly the performance risk QUALIFICATION_PLAN.md §5 flagged
+   speculatively before this run. Fixed by pivoting the cursor to `id`
+   alone (`WHERE id > :after_id ORDER BY id`), which is both correct
+   (insertion order) and the one shape that uses the existing index.
+
+**A third, deliberate correction found in the same run, not a bug**: the
+provider URL for OVHcloud AI Endpoints had to be the bare base
+(`https://oai.endpoints.kepler.ai.cloud.ovh.net`), not the
+`/v1`-suffixed one `neomundi-assistant` uses for its own OpenAI-SDK
+calls — OpenGateLLM's `openai`-type provider adapter appends `/v1/...`
+itself, and the suffixed form 404'd on `GET /v1/v1/models`. Also: the
+official `compose.example.yml`'s `api`/`db-migrate` services carry no
+`environment:`/`env_file:` of their own, so a custom `POSTGRES_PASSWORD`
+(instead of the default `changeme`) silently fails authentication unless
+`env_file: .env` is added to those two services explicitly — done on
+this deployment's `compose.yml`, not upstream.
+
+**Readback**: `NeoMundiClient.verify(request_id)` returned `valid=None`
+for all 5 — per its own documented contract this means "no RGC contract
+was ever issued for this observation" (a 404), not "verification
+failed"; issuing one is a separate TIER_03-restricted call this
+qualification did not make. No production-reachable endpoint for
+independently re-fetching a single observation by `request_id` was found
+(`GET /v1/reports/snapshot` is documented as unreachable in production by
+the guard script itself; `GET /v1/audit/{request_id}` and
+`GET /v1/audit?request_id=` both 404). Persistence is therefore evidenced
+by the production API's own synchronous response to each call (HTTP 200,
+a server-issued `request_id`, `measurement_version: 3.8.0`), not by an
+independent second read. Named as an open item in
+`evidence/e2_qualification_20261224T140600Z.json`, not hidden.
+
+Full proof: `evidence/e2_qualification_20261224T140600Z.json`. Image
+digest actually running:
+`ghcr.io/etalab-ia/opengatellm/api@sha256:963c281a0d883ca32b0819f4f5c86227acc291e950f648395ddbae5e20ed45b9`
+(revision `237a9dfc04a8a85a0c00cb28f9a9f33ed51be27b`) — read from the
+image itself, never from the `:latest` tag, per `CLAUDE.md`.

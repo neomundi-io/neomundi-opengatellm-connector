@@ -1,13 +1,27 @@
-# Qualification plan — not yet executed
+# Qualification plan
 
-This is a **protocol**, written before any test instance exists, so that
-qualification is not designed after the fact to fit whatever happened to
-run. Nothing in this file is a result. Each section becomes a dated,
-cited entry in `evidence/` once actually run — see
-[docs/ARCHITECTURE_DECISION.md](ARCHITECTURE_DECISION.md) for why the
-`usage` table was chosen, and [LIMITATIONS.md](../LIMITATIONS.md) for
-what this connector structurally cannot measure (content, failed
+Written as a **protocol** before any test instance existed, so that
+qualification was not designed after the fact to fit whatever happened
+to run. See [docs/ARCHITECTURE_DECISION.md](ARCHITECTURE_DECISION.md) for
+why the `usage` table was chosen, and [LIMITATIONS.md](../LIMITATIONS.md)
+for what this connector structurally cannot measure (content, failed
 requests).
+
+🟢 **First real pass run 2026-12-24** against a self-hosted OVHcloud test
+instance — see `evidence/e2_qualification_20261224T140600Z.json` and
+[docs/ARCHITECTURE_DECISION.md](ARCHITECTURE_DECISION.md) §9. Checked
+items below are marked `[x]` with what was actually established; unmarked
+items remain genuinely open, including one this first run exposed itself:
+
+🟢 **Gap found and closed the same day**: the first real run connected
+as the `postgres` superuser (the only credential the deployment had
+created). Before calling axis 1 closed, a dedicated `ro_user` role was
+created (`GRANT SELECT ON usage TO ro_user`, nothing else) and two
+things were confirmed separately: raw SQL `INSERT`/`DELETE` against
+`usage` as `ro_user` both returned `permission denied for table usage`
+from Postgres itself (not just "the code never tries to"), and the
+connector's own `UsageTablePoller` connects and queries successfully
+under that same role. Both items of §1 are now genuinely closed.
 
 The mission asks for five qualification axes. Each gets a concrete,
 falsifiable check below — not a promise, a test.
@@ -17,13 +31,20 @@ falsifiable check below — not a promise, a test.
 **Claim to verify**: zero modification of OpenGateLLM, zero participation
 in the request path.
 
-- [ ] Diff the deployed OpenGateLLM image/config against the stock
-  `ghcr.io/etalab-ia/opengatellm/api:latest` + `compose.example.yml` —
-  byte-identical except for the connector's own read-only DB role grant.
-- [ ] Confirm the read-only role cannot write: attempt an `INSERT`/`UPDATE`/
-  `DELETE` against `usage` with the connector's credentials and confirm
-  Postgres refuses it (`permission denied`), not just "the code never
-  tries to."
+- [x] **2026-12-24.** Diff the deployed OpenGateLLM image/config against
+  the stock `ghcr.io/etalab-ia/opengatellm/api:latest` +
+  `compose.example.yml`: identical except two deliberate, documented
+  deployment-side changes — `env_file: .env` added to `api`/`db-migrate`
+  (required for the custom `POSTGRES_PASSWORD` to actually reach them;
+  see ARCHITECTURE_DECISION.md §9) and every port bound to `127.0.0.1`
+  instead of `0.0.0.0`. No OpenGateLLM source file was touched.
+- [x] **2026-12-24.** Confirm a dedicated read-only role refuses a
+  write: `ro_user` created (`GRANT SELECT ON usage`, nothing else). Raw
+  SQL `INSERT`/`DELETE` against `usage` as `ro_user`: both
+  `permission denied for table usage`, from Postgres itself. The
+  connector's own `UsageTablePoller` connects and queries successfully
+  under the same role (0 rows expected and returned — cursor already
+  past the 5 real rows from the first run).
 - [ ] Measure OpenGateLLM's own request latency (via its `/metrics`,
   `ogl_inference_requests_duration_seconds`) with the connector polling
   live, versus the same traffic pattern with the connector stopped. The
@@ -41,10 +62,13 @@ in the request path.
 back, unambiguously, to the exact OpenGateLLM `usage` row it came from,
 and vice versa.
 
-- [ ] For N real rows, confirm `SubmissionResult.request_id` (from
-  NeoMundi) and the source row's `request_id`/`id` (from OpenGateLLM) are
-  both recorded together in `evidence/` — a joinable pair, not two
-  separate unlinked logs.
+- [x] **2026-12-24, 5/5 rows.** `SubmissionResult.request_id` (NeoMundi)
+  and the source row's `request_id`/`id` (OpenGateLLM), plus the
+  client-observed `response_id` from the original HTTP call, all
+  recorded together per row in `evidence/e2_qualification_20261224T140600Z.json`
+  → `records[]` — a full, joinable chain:
+  NeoMundi `request_id` ↔ `usage.id` ↔ OpenGateLLM `request_id` ↔
+  client `response_id`, not separate unlinked logs.
 - [ ] Confirm a row submitted twice is either rejected as a duplicate by
   the NeoMundi API, or explicitly flagged as a known at-least-once
   delivery gap — not silently double-counted. `UsageTablePoller` now
@@ -107,13 +131,15 @@ between a request completing and its measurement being submitted
   `SubmissionResult` returned, across a real poll interval — this is the
   number a developer actually needs ("how stale can my measurement be"),
   not poll-cycle time alone.
-- [ ] Confirm the read-only query (`_SELECT_NEW_ROWS` in `poller.py`) uses
-  an index on `(created, id)` or equivalent on the real schema — if the
-  deployed OpenGateLLM version has no such index, this connector's own
-  polling could become the first thing to make a full-table scan on
-  `usage` expensive as it grows, which would itself be a performance
-  regression this connector introduced on the read side even without
-  writing anything. Check the real `EXPLAIN ANALYZE`, do not assume.
+- [x] **2026-12-24.** Confirmed the real schema has **no index on
+  `created`** at all (`\d usage`: only `usage_pkey PRIMARY KEY
+  btree(id)` plus FK indexes) — the original `(created, id)` cursor
+  would have forced a sort or sequential scan on every poll as the
+  table grows. Fixed by pivoting the cursor to `id` alone, which uses
+  the primary key index. Not yet done: an `EXPLAIN ANALYZE` of the
+  actual `id`-based query at a realistic row count (5 rows is too few
+  to show a plan difference) — worth re-checking once real traffic
+  volume exists.
 
 ## What this plan deliberately does not cover
 

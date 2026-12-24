@@ -68,23 +68,44 @@ sustained traffic.
 - **Truth.** NeoMundi verifies the integrity and authenticity of a record.
   It does not verify that the answer was correct.
 
-## 5. Not yet exercised against a running instance
+## 5. No index on `created` — the cursor is `id`, not a timestamp
 
-As of this writing, no self-hosted OpenGateLLM test instance has been
-deployed (provisioning is pending a scoped OVHcloud credential — see the
-project tracker, not this repository, for the current blocker). Everything
-in `INTEGRATION.yaml`, this file, and the README is a design derived from
-reading OpenGateLLM's source and documentation directly — cited in
-[docs/ARCHITECTURE_DECISION.md](docs/ARCHITECTURE_DECISION.md) — not from
-running code. Evidence level is **E0**. Nothing here should be read as a
-qualified result.
+A real `\d usage` against a running instance (2026-12-24) showed the only
+index on this table is the primary key, `usage_pkey PRIMARY KEY
+btree(id)` — there is **no index on `created`**, composite or otherwise.
+An earlier revision of this connector paginated on `(created, id)`,
+which would force a sort or sequential scan on every poll as the table
+grows. The poller now paginates on `id` alone (a plain auto-increment
+integer, also confirmed against the real schema — not the UUID an
+earlier revision assumed it might be), which is both correct for "observe
+after execution" (insertion order) and the one query shape that actually
+uses the existing index. See
+[docs/ARCHITECTURE_DECISION.md](docs/ARCHITECTURE_DECISION.md) §9.
 
-## 6. Maturity
+## 6. Independent readback is not yet established
 
-12 offline tests, green on all 6 CI matrix legs (Linux/macOS/Windows ×
-Python 3.12/3.13 — run 51533576341, 2026-12-24), 0 real observations.
-Evidence level **E1**: offline tests, green across platforms. Reaching
-**E2** requires real execution against a running OpenGateLLM instance with
-a committed proof under `evidence/` — blocked on the OVHcloud provisioning
-credential described in docs/ARCHITECTURE_DECISION.md §6, not on more
-engineering here.
+A real observation was submitted and the production API returned a real
+`request_id` and `measurement_version` for every one of 5 calls (strong
+evidence of persistence), but no production-reachable endpoint for
+**independently re-fetching** one observation by `request_id` was found
+this session: `NeoMundiClient.verify()` answers a different question (RGC
+contract validity, not plain existence — it returned `valid=None`,
+meaning "no contract was ever issued," for all 5, which is expected since
+none was requested); `GET /v1/reports/snapshot` is documented as
+unreachable in production; `GET /v1/audit/{request_id}` 404s. This is a
+named open item for a future qualification pass, not a hidden gap — see
+`evidence/e2_qualification_20261224T140600Z.json` → `readback`.
+
+## 7. Maturity
+
+19 offline tests, green on all 6 CI matrix legs (Linux/macOS/Windows ×
+Python 3.12/3.13 — run 51533576341, 2026-12-24). **5 real observations**,
+submitted 2026-12-24 against a self-hosted OpenGateLLM test instance
+(OVHcloud) via the NeoMundi service-verification account — see
+`evidence/e2_qualification_20261224T140600Z.json`. Evidence level **E2**:
+real execution against production, proof committed. Two real bugs (a
+latency-unit assumption, an `id`-type/cursor-indexing assumption) were
+found and fixed by this run — see
+[docs/ARCHITECTURE_DECISION.md](docs/ARCHITECTURE_DECISION.md) §9 and
+[CHANGELOG.md](CHANGELOG.md). Reaching **E3** requires independent
+reproduction, not attempted yet.

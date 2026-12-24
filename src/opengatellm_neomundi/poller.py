@@ -4,14 +4,21 @@ Never imports, patches, or executes any OpenGateLLM code: the only
 coupling to OpenGateLLM is the SQL column list in models.UsageRow, which
 must be re-checked against api/infrastructure/postgres/models.py of the
 exact OpenGateLLM version/image digest deployed before trusting this
-against a new instance (see docs/ARCHITECTURE_DECISION.md §2 and the
-"Not verified" list there).
+against a new instance (see docs/ARCHITECTURE_DECISION.md §2).
+
+The cursor is `id` alone, not `(created, id)`: a real `\\d usage` against
+a running instance (2026-12-24) showed only `usage_pkey PRIMARY KEY
+btree(id)` -- no index at all on `created`. `id` is a plain auto-increment
+integer that only grows with insertion order, so `WHERE id > :after_id
+ORDER BY id` is both correct (a row observed after another always has a
+higher id) and the one query shape that actually uses an index here;
+`(created, id)` would force a sort or a sequential scan as the table
+grows -- see docs/QUALIFICATION_PLAN.md §5.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
 from typing import Callable, Protocol
 
 from opengatellm_neomundi.cursor_store import CursorStore, InMemoryCursorStore
@@ -24,8 +31,8 @@ _SELECT_NEW_ROWS = """
            latency, ttft, status, prompt_tokens, completion_tokens,
            total_tokens, cost, kwh, kgco2eq
     FROM usage
-    WHERE (created, id) > (%(after_created)s, %(after_id)s)
-    ORDER BY created ASC, id ASC
+    WHERE id > %(after_id)s
+    ORDER BY id ASC
     LIMIT %(batch_size)s
 """
 
@@ -45,7 +52,7 @@ class PollResult:
     rows_read: int
     submitted: list[SubmissionResult] = field(default_factory=list)
     refused: list[SubmissionResult] = field(default_factory=list)
-    cursor_advanced_to: tuple[datetime, str] | None = None
+    cursor_advanced_to: int | None = None
 
 
 def _row_from_tuple(t: tuple) -> UsageRow:
@@ -73,7 +80,7 @@ def _row_from_tuple(t: tuple) -> UsageRow:
 
 
 class UsageTablePoller:
-    """Polls `usage` for rows newer than the last confirmed cursor.
+    """Polls `usage` for rows with `id` greater than the last confirmed cursor.
 
     The cursor only advances past a row once `sink.submit()` has returned
     (submitted or cleanly refused) -- if the sink call raises, the cursor
@@ -83,8 +90,8 @@ class UsageTablePoller:
     cursor: it was correctly handled, not lost.
 
     With no `cursor_store`, the cursor lives in memory only and a process
-    restart replays every row from `after` (or the beginning of time) --
-    fine for a one-shot test instance, not for anything billed. Pass a
+    restart replays every row from `after` (0, meaning "from the start")
+    -- fine for a one-shot test instance, not for anything billed. Pass a
     `FileCursorStore` (see cursor_store.py) to persist it across restarts.
     """
 
@@ -95,7 +102,7 @@ class UsageTablePoller:
         sink: MeasurementSink,
         connect: Callable[[str], _Connection] | None = None,
         batch_size: int = 500,
-        after: tuple[datetime, str] = (datetime.min, ""),
+        after: int = 0,
         cursor_store: CursorStore | None = None,
     ) -> None:
         if connect is None:
@@ -119,8 +126,7 @@ class UsageTablePoller:
             cur.execute(
                 _SELECT_NEW_ROWS,
                 {
-                    "after_created": self._after[0],
-                    "after_id": self._after[1],
+                    "after_id": self._after,
                     "batch_size": self._batch_size,
                 },
             )
@@ -133,7 +139,7 @@ class UsageTablePoller:
         for row in rows:
             result = self._sink.submit(row)  # raises -> cursor stays, caller retries
             (submitted if result.submitted else refused).append(result)
-            self._after = (row.created, row.id)
+            self._after = row.id
             self._cursor_store.save(self._after)
 
         return PollResult(
