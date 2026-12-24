@@ -328,3 +328,76 @@ could not be queried this session. No other NeoMundi-owned OVHcloud
 resource was touched; `neomundi-ci-01` and `neomundi-lab-exec-01`
 (pre-existing, same `NeoMundi-Lab` project) were identified during
 inventory and left untouched throughout.
+
+## 11. Deep qualification, same day — real experiments, not unit tests
+
+Per the mission's second continuation: "ne te contente pas de tests
+unitaires ou de revues de code. Mesure les résultats." Every claim below
+is a real measurement against the live instance; see
+`docs/QUALIFICATION_PLAN.md` for the full per-axis detail and
+`docs/EXPERIMENTATION_MATRIX.md` for the separate, strategic-priority
+experimentation program (NeoMundi's added value).
+
+- **Non-intrusion under real concurrent load**: confirmed, with a
+  documented false start. The first attempt measured two load batches
+  that were **not actually concurrent** (a ~12-minute real-world gap
+  between launching the background poller and the second batch
+  executing meant the poller had already finished) — caught by checking
+  the `usage.created` timestamps against the poller's own log, not
+  assumed correct. Redone with verified timestamp overlap: instrumented
+  vs. baseline latency distributions are statistically indistinguishable
+  (`docs/QUALIFICATION_PLAN.md` §1).
+- **A fifth real bug, found correcting this very write-up**: `/metrics`
+  is **not** unauthenticated, contrary to what §2 above states (the
+  original audit read `monitoring.py`'s setup code, not its auth
+  wiring). `curl http://localhost:8000/metrics` with no token returns
+  HTTP 401, `WWW-Authenticate: Bearer`; with a valid API key it returns
+  the real Prometheus text. Corrected here rather than silently in
+  place — §2's original claim is left as written, per the "don't
+  rewrite a dated record" convention; this is the addendum.
+- **Duplicate prevention, real limitation found by actually tripping
+  it**: starting a second poller with a fresh cursor re-submitted 10
+  already-measured rows as 10 new NeoMundi observations. Not a bug in
+  the sense of "code did something wrong" — `POST /v1/govern` is
+  documented as non-idempotent and the poller did exactly what it was
+  told — but a real, now-documented scope limit: deduplication holds
+  *within* one shared cursor store, never across independent ones. See
+  `LIMITATIONS.md` §8.
+- **Interruption/recovery, genuine process kill**: a real `TaskStop`
+  mid-batch, a real new process resuming from the persisted cursor —
+  7+3=10/10 rows, zero loss, zero duplication, for the correctly-seeded
+  single-cursor case (contrast with the point above).
+- **A real Postgres restart** (`docker compose restart postgres`)
+  confirmed the whole stack recovers to `healthy` with no manual
+  intervention; the exact connection-refused instant was not captured
+  (the restart outran the follow-up probe) — flagged as a measurement
+  gap, not claimed as covered.
+- **A real invalid-credential call** confirmed the connector's actual
+  failure handling: `neomundi.AuthenticationError` raised, propagated,
+  cursor untouched.
+
+## 12. Experimentation (strategic priority) — see docs/EXPERIMENTATION_MATRIX.md
+
+The mission's explicit strategic priority — demonstrating NeoMundi's
+value-add beyond what OpenGateLLM's own `usage` table can show — hit a
+structural wall worth recording here: **the qualified production
+connector can never run these experiments**, because it deliberately
+never sends `llm_prompt`/`llm_response` (§3, §9; `LIMITATIONS.md` §1).
+NeoMundi's semantic evaluators (coherence, moderation, hallucination
+detection, stability/drift) are gated behind that content, confirmed by
+direct test: a `govern()` call with real content returned
+`measurement_incomplete: false` and real evaluator output (coherence via
+`BAAI/bge-multilingual-gemma2`, moderation via a Mistral model,
+hallucination detection via `mistral24b`, all served through
+`api.infomaniak.com`) — the same call without content returns
+`not_attempted` for every one of those signals, exactly as documented.
+
+The experimentation program therefore uses a **second, separate,
+client-side harness** — not the connector, not deployed, not qualified
+for production — that captures the prompt/response pairs it itself sent
+to OpenGateLLM and submits them to NeoMundi directly, from the local
+orchestrating machine (never from the OVHcloud instance: the
+verification key is deliberately never copied there, blocked once by
+the session's own safety classifier and respected rather than worked
+around). Full results, protocol, raw data and honest limits:
+`docs/EXPERIMENTATION_MATRIX.md`.

@@ -98,7 +98,25 @@ question. See `evidence/e2_qualification_20261224T140600Z.json` →
 `readback` for the full method search, including the four other routes
 tried that do not work for this.
 
-## 7. Maturity
+## 8. Duplicate prevention is scoped to one cursor store, never cross-instance
+
+Confirmed by tripping it for real (2026-12-24, not a planted test): a
+second poller process started against the same `usage` table with a
+fresh, empty cursor **genuinely re-submitted** 10 already-measured rows
+as 10 new, distinct NeoMundi observations with new `request_id`s.
+`POST /v1/govern` is documented as non-idempotent (the SDK's own
+README: "each call creates an observation and debits a quota") and does
+not deduplicate by OpenGateLLM `usage.id` or by content — there is
+nothing on NeoMundi's side to catch this. Deduplication holds *only*
+within the single `FileCursorStore` path a deployment actually shares
+across every restart; running two pollers (or one restarted against the
+wrong/missing cursor file) against the same OpenGateLLM instance **will**
+double-bill. Operational guidance: exactly one cursor-store path per
+OpenGateLLM instance, never zero (defaults to in-memory, replays
+everything on restart — see §2 above), never two. See
+`docs/QUALIFICATION_PLAN.md` §2 for the full experiment.
+
+## 9. Maturity
 
 19 offline tests, green on all 6 CI matrix legs (Linux/macOS/Windows ×
 Python 3.12/3.13 — run 51533576341, 2026-12-24). **5 real observations**,
@@ -107,13 +125,17 @@ submitted 2026-12-24 against a self-hosted OpenGateLLM test instance
 re-fetched and confirmed persisted — see
 `evidence/e2_qualification_20261224T140600Z.json`. Evidence level **E2**:
 real execution against production, proof committed, readback closed.
-Four real defects found and fixed by running, not by review: a
+Five real defects found and fixed by running, not by review: a
 latency-unit assumption, an `id`-type/cursor-indexing assumption, a
 read-only-role enforcement gap (closed same day — see
-`docs/QUALIFICATION_PLAN.md` §1), and an upstream `compose.example.yml`
+`docs/QUALIFICATION_PLAN.md` §1), an upstream `compose.example.yml`
 gap (the `playground` service has no path to the real `REDIS_PASSWORD`,
 causing it to come up `unhealthy` the moment a non-default password is
-used — fixed on this deployment's own `compose.yml`, not upstream). See
-[docs/ARCHITECTURE_DECISION.md](docs/ARCHITECTURE_DECISION.md) §9-§10 and
+used — fixed on this deployment's own `compose.yml`, not upstream), and
+a documentation error of this connector's own (§2 above still claimed
+`/metrics` was unauthenticated; it requires a Bearer token, corrected in
+`docs/ARCHITECTURE_DECISION.md` §11 as a dated addendum rather than a
+silent edit). See
+[docs/ARCHITECTURE_DECISION.md](docs/ARCHITECTURE_DECISION.md) §9-§12 and
 [CHANGELOG.md](CHANGELOG.md). Reaching **E3** requires independent
 reproduction, not attempted yet.
