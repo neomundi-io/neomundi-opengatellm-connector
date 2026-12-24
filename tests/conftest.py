@@ -19,8 +19,8 @@ def make_row(**overrides) -> UsageRow:
         provider_model_name="albert-large",
         request_id="req-1",
         endpoint="/v1/chat/completions",
-        latency=0.842,
-        ttft=0.12,
+        latency=842.0,  # milliseconds -- confirmed unit, see docs/ARCHITECTURE_DECISION.md #2
+        ttft=120.0,
         status=200,
         prompt_tokens=100,
         completion_tokens=28,
