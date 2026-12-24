@@ -82,30 +82,38 @@ after execution" (insertion order) and the one query shape that actually
 uses the existing index. See
 [docs/ARCHITECTURE_DECISION.md](docs/ARCHITECTURE_DECISION.md) §9.
 
-## 6. Independent readback is not yet established
+## 6. Independent readback — established 2026-12-24, same day as E2
 
-A real observation was submitted and the production API returned a real
-`request_id` and `measurement_version` for every one of 5 calls (strong
-evidence of persistence), but no production-reachable endpoint for
-**independently re-fetching** one observation by `request_id` was found
-this session: `NeoMundiClient.verify()` answers a different question (RGC
-contract validity, not plain existence — it returned `valid=None`,
-meaning "no contract was ever issued," for all 5, which is expected since
-none was requested); `GET /v1/reports/snapshot` is documented as
-unreachable in production; `GET /v1/audit/{request_id}` 404s. This is a
-named open item for a future qualification pass, not a hidden gap — see
-`evidence/e2_qualification_20261224T140600Z.json` → `readback`.
+`GET /v1/govern/{request_id}` independently re-fetches a stored
+observation — undocumented in the SDK's own method list
+(`govern`/`govern_stream`/`stream`/`trace`/`verify`/
+`verify_audit_certificate`), found by trying the REST-symmetric
+counterpart of the route that created the observation. All 5 real
+observations were re-fetched this way: HTTP 200, `latency_ms` matching
+the original submission exactly for every one. `NeoMundiClient.verify()`
+answers a different question (RGC contract signature validity, not plain
+existence) and correctly returns `valid=None` since no contract was ever
+requested — that is not a readback failure, just the wrong tool for this
+question. See `evidence/e2_qualification_20261224T140600Z.json` →
+`readback` for the full method search, including the four other routes
+tried that do not work for this.
 
 ## 7. Maturity
 
 19 offline tests, green on all 6 CI matrix legs (Linux/macOS/Windows ×
 Python 3.12/3.13 — run 51533576341, 2026-12-24). **5 real observations**,
 submitted 2026-12-24 against a self-hosted OpenGateLLM test instance
-(OVHcloud) via the NeoMundi service-verification account — see
+(OVHcloud) via the NeoMundi service-verification account, independently
+re-fetched and confirmed persisted — see
 `evidence/e2_qualification_20261224T140600Z.json`. Evidence level **E2**:
-real execution against production, proof committed. Two real bugs (a
-latency-unit assumption, an `id`-type/cursor-indexing assumption) were
-found and fixed by this run — see
-[docs/ARCHITECTURE_DECISION.md](docs/ARCHITECTURE_DECISION.md) §9 and
+real execution against production, proof committed, readback closed.
+Four real defects found and fixed by running, not by review: a
+latency-unit assumption, an `id`-type/cursor-indexing assumption, a
+read-only-role enforcement gap (closed same day — see
+`docs/QUALIFICATION_PLAN.md` §1), and an upstream `compose.example.yml`
+gap (the `playground` service has no path to the real `REDIS_PASSWORD`,
+causing it to come up `unhealthy` the moment a non-default password is
+used — fixed on this deployment's own `compose.yml`, not upstream). See
+[docs/ARCHITECTURE_DECISION.md](docs/ARCHITECTURE_DECISION.md) §9-§10 and
 [CHANGELOG.md](CHANGELOG.md). Reaching **E3** requires independent
 reproduction, not attempted yet.

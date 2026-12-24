@@ -42,15 +42,16 @@ evidence:
   # requests, read by UsageTablePoller and submitted by MeasurementSink
   # to the real NeoMundi API (service-verification account, guard
   # passed) -- 5/5 submitted, 5/5 returned a real server request_id.
-  # observations_verified_persisted is 0: no production-reachable
-  # endpoint for independently re-fetching one observation by
-  # request_id was found this session (see evidence/ readback section
-  # for exactly what was and was not established) -- a named open item,
-  # not a hidden one.
+  # observations_verified_persisted is now 5/5: GET /v1/govern/{request_id}
+  # (undocumented in the SDK's own method list, found by trying the
+  # REST-symmetric counterpart of the write route) independently
+  # re-fetched every one, latency_ms matching the submission exactly --
+  # see evidence/ readback section for the full method search, including
+  # what does NOT work (verify(), /v1/reports/snapshot, /v1/audit/*).
   level: e2
   offline_tests: 19
   real_observations: 5
-  observations_verified_persisted: 0
+  observations_verified_persisted: 5
   proof: evidence/e2_qualification_20261224T140600Z.json
   cost_chf: 0.0
 

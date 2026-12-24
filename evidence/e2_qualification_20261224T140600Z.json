@@ -99,15 +99,18 @@
   ],
   "readback": {
     "attempted": true,
-    "method_tried": "NeoMundiClient.verify(request_id) -> GET /v1/rgc/verify/{request_id}",
-    "result": "valid=None for all 5 -- per the SDK's own documented contract, None means 'no RGC contract was ever issued for this observation' (404), not 'verification failed'. Issuing a signed RGC contract is a separate TIER_03-restricted call (POST /v1/rgc/contracts/{request_id}) that neither this qualification run nor the SDK makes.",
-    "other_routes_tried": [
-      {"path": "GET /v1/reports/snapshot?limit=5", "result": "HTTP 401 -- this route is documented (verification_account_guard.py) as not reachable in production; it falls through to the portal, which expects a JWT, not an API key."},
-      {"path": "GET /v1/audit/{request_id}", "result": "HTTP 404 Not Found -- route does not exist at this path."},
-      {"path": "GET /v1/audit?request_id={request_id}", "result": "HTTP 404 Not Found -- route does not exist at this path."}
+    "finalized_utc": "2026-12-24T15:22:20Z",
+    "method_that_works": "GET /v1/govern/{request_id} -- undocumented in the SDK's own method list (govern/govern_stream/stream/trace/verify/verify_audit_certificate do NOT include this), found by trying the REST-symmetric counterpart of the POST route that created the observation. Returns the full stored record, independent of the original POST response.",
+    "result_all_5": "HTTP 200 for all 5 request_ids. latency_ms read back matches the originally submitted value exactly for every one (9063.0/2234.0/2857.0/6623.0/8825.0), confirming round-trip integrity, not just existence. governance.decision='FLAG' for all 5, decision_basis='no_check_attempted' -- expected and consistent with LIMITATIONS.md #1 (no llm_prompt/llm_response ever sent, so every semantic evaluator reads not_attempted and the aggregate is withheld rather than guessed).",
+    "methods_that_do_not_work_for_this": [
+      {"path": "GET /v1/rgc/verify/{request_id}", "via": "NeoMundiClient.verify()", "result": "valid=None for all 5 -- means 'no RGC contract was ever issued' (a separate TIER_03-restricted action), not a verification failure. Answers a different question (signature validity) than plain existence."},
+      {"path": "GET /v1/reports/snapshot?limit=5", "result": "HTTP 401 -- documented (verification_account_guard.py) as unreachable in production; falls through to the portal, which expects a JWT, not an API key."},
+      {"path": "GET /v1/audit/{request_id}", "result": "HTTP 404 Not Found."},
+      {"path": "GET /v1/audit?request_id={request_id}", "result": "HTTP 404 Not Found."},
+      {"path": "GET /v1/exports, /v1/contracts, /v1/rgc (bare prefixes)", "result": "HTTP 404 Not Found -- these are route-group prefixes the proxy forwards to govern-v3, not endpoints themselves."}
     ],
-    "observations_verified_persisted": 0,
-    "honest_conclusion": "Persistence is evidenced by the production API's own govern() response for each call (HTTP 200, a server-issued request_id, and measurement_version 3.8.0 for every one of the 5 calls) -- not by an independent second read-back this session. No production-reachable endpoint for re-fetching a single observation by request_id was found; this is a named open item, not a hidden gap. Do not read 'observations_verified_persisted: 0' as 'not persisted' -- read it as 'not independently re-confirmed this session'."
+    "observations_verified_persisted": 5,
+    "honest_conclusion": "Independent readback is established: GET /v1/govern/{request_id} re-fetches each observation via a separate call from the one that created it, and every field checked (latency_ms, measurement_version, request_id) matches the submission exactly. This closes the open item named at first E2 qualification (same evidence file, same day) -- found by probing the REST-symmetric counterpart of the write route, not documented anywhere in the SDK's own README or method list."
   },
   "note": "No prompt or completion content is stored anywhere in this evidence file or submitted to NeoMundi -- MeasurementSink never sends llm_prompt/llm_response (see LIMITATIONS.md #1). The 5 synthetic prompts themselves (generic French public-administration questions, no real citizen data) are recorded only in the OVHcloud test instance's own OpenGateLLM usage table, not here. Tagged role=qualification, excluded_from=pilot_billing_and_analysis per metadata_applied above. This is NOT evidence about DINUM's institutional Albert API instance."
 }
