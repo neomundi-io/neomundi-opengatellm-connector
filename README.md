@@ -6,7 +6,7 @@
 
 **An external, non-intrusive connector that turns OpenGateLLM's own `usage` table into signed, independently verifiable behavioural measurements — zero changes to OpenGateLLM's core.**
 
-**[What this is](#what-this-is)** · **[What it is not](#what-it-is-not)** · **[Architecture decision](docs/ARCHITECTURE_DECISION.md)** · **[Limitations](LIMITATIONS.md)** · **[Status](#honest-status)**
+**[What this is](#what-this-is)** · **[What it is not](#what-it-is-not)** · **[Architecture decision](docs/ARCHITECTURE_DECISION.md)** · **[Limitations](LIMITATIONS.md)** · **[Experimentation matrix](docs/EXPERIMENTATION_MATRIX.md)** · **[Status](#honest-status)**
 
 </div>
 

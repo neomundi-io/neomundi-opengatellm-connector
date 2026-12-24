@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased (continued, 2026-12-24 evening — deep qualification + experimentation)
+
+- **Deep qualification, real measurements** (`docs/QUALIFICATION_PLAN.md`
+  fully filled in): real concurrent load test (20 req × concurrency 5)
+  with a *verified-overlapping* instrumented run (the first attempt was
+  not actually concurrent — caught via timestamps, redone); real
+  process-kill-and-resume interruption test (7+3=10/10, zero loss, zero
+  duplication); a real cross-instance duplicate-submission finding
+  (tripped by accident, documented as a real scoped limitation, not
+  hidden); a real invalid-credential resilience test; a real Postgres
+  container restart; `pg_stat_activity` confirming no held locks;
+  OpenGateLLM's own `/metrics` cross-checked (65/65 requests match).
+- **A 5th real bug**: `/metrics` requires a Bearer token — a correction
+  to this connector's own earlier (wrong) claim that it was open.
+- **`docs/EXPERIMENTATION_MATRIX.md`**: the strategic-priority
+  OpenGateLLM-alone-vs-NeoMundi comparison. A separate, client-side,
+  content-aware harness (not the connector, not deployed to production)
+  found real, citable factual errors in 6 of 8 identical real calls
+  about RSA paperwork — including three different runs citing three
+  different (therefore wrong) Cerfa form numbers for the same real
+  form, confirmed by reading the raw response text, not just the
+  evaluator's score. Raw data committed under `experiments/`.
+- `LIMITATIONS.md` §8 (cross-instance duplicate prevention) added;
+  `ARCHITECTURE_DECISION.md` §11-§12 added.
+
 ## Unreleased (continued, 2026-12-24 afternoon)
 
 - **Independent readback closed.** `GET /v1/govern/{request_id}`
