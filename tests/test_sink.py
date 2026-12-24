@@ -74,9 +74,11 @@ def test_never_sends_llm_prompt_or_response(row_factory):
     assert "llm_response" not in call_kwargs
 
 
-def test_latency_is_converted_to_milliseconds(row_factory):
+def test_latency_passes_through_unmodified_already_milliseconds(row_factory):
+    # Confirmed against a real self-hosted instance 2026-12-24: usage.latency
+    # is already milliseconds -- see docs/ARCHITECTURE_DECISION.md #2.
     sink, fake = _sink_with_fake_client()
-    row = row_factory(total_tokens=128, latency=0.842)
+    row = row_factory(total_tokens=128, latency=842.0)
 
     sink.submit(row)
 

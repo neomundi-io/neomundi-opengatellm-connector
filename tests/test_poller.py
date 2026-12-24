@@ -4,18 +4,22 @@ from datetime import datetime
 
 import pytest
 
+from opengatellm_neomundi.cursor_store import FileCursorStore
 from opengatellm_neomundi.poller import UsageTablePoller
 from opengatellm_neomundi.sink import SubmissionResult
 
+# Column order matches poller._row_from_tuple / the real `usage` schema
+# confirmed 2026-12-24 (\d usage against a running instance): id is a
+# plain auto-increment integer, latency/ttft are integer milliseconds.
 _ROW_1 = (
-    "row-1", datetime(2026, 12, 24, 10, 0, 0), "user-1", "key-1", "router-1",
-    "provider-1", "my-router", "albert-large", "req-1", "/v1/chat/completions",
-    0.5, 0.1, 200, 100, 28, 128, 0.002, 0.0001, 0.00004,
+    1, datetime(2026, 12, 24, 10, 0, 0), 1, 1, 1,
+    1, "my-router", "albert-large", "req-1", "/v1/chat/completions",
+    500, 100, 200, 100, 28, 128, 0.002, 0.0001, 0.00004,
 )
 _ROW_2 = (
-    "row-2", datetime(2026, 12, 24, 10, 0, 5), "user-1", "key-1", "router-1",
-    "provider-1", "my-router", "albert-large", "req-2", "/v1/chat/completions",
-    0.6, 0.1, 200, 90, 30, 120, 0.0019, 0.0001, 0.00004,
+    2, datetime(2026, 12, 24, 10, 0, 5), 1, 1, 1,
+    1, "my-router", "albert-large", "req-2", "/v1/chat/completions",
+    600, 100, 200, 90, 30, 120, 0.0019, 0.0001, 0.00004,
 )
 
 
@@ -46,8 +50,8 @@ class _FakeConnection:
 
 
 class _FakeSink:
-    def __init__(self, raise_on_row_id: str | None = None):
-        self.submitted_rows: list[str] = []
+    def __init__(self, raise_on_row_id: int | None = None):
+        self.submitted_rows: list[int] = []
         self._raise_on_row_id = raise_on_row_id
 
     def submit(self, row):
@@ -66,23 +70,23 @@ def test_run_once_reads_rows_submits_and_advances_cursor():
 
     assert result.rows_read == 2
     assert len(result.submitted) == 2
-    assert sink.submitted_rows == ["row-1", "row-2"]
-    assert result.cursor_advanced_to == (datetime(2026, 12, 24, 10, 0, 5), "row-2")
+    assert sink.submitted_rows == [1, 2]
+    assert result.cursor_advanced_to == 2
     assert fake_conn.closed is True
 
 
 def test_cursor_does_not_advance_past_a_row_the_sink_could_not_submit():
     fake_conn = _FakeConnection([_ROW_1, _ROW_2])
-    sink = _FakeSink(raise_on_row_id="row-2")
+    sink = _FakeSink(raise_on_row_id=2)
     poller = UsageTablePoller(dsn=None, sink=sink, connect=lambda _dsn: fake_conn)
 
     with pytest.raises(ConnectionError):
         poller.run_once()
 
-    # row-1 was confirmed submitted and the cursor moved past it; row-2 was
-    # never confirmed, so a retry next cycle must fetch it again.
-    assert sink.submitted_rows == ["row-1"]
-    assert poller._after == (datetime(2026, 12, 24, 10, 0, 0), "row-1")
+    # row 1 was confirmed submitted and the cursor moved past it; row 2
+    # was never confirmed, so a retry next cycle must fetch it again.
+    assert sink.submitted_rows == [1]
+    assert poller._after == 1
 
 
 def test_refused_row_still_advances_the_cursor():
@@ -97,9 +101,35 @@ def test_refused_row_still_advances_the_cursor():
 
     assert result.rows_read == 1
     assert len(result.refused) == 1
-    assert result.cursor_advanced_to == (datetime(2026, 12, 24, 10, 0, 0), "row-1")
+    assert result.cursor_advanced_to == 1
 
 
 def test_requires_dsn_when_no_fake_connect_is_injected():
     with pytest.raises(ValueError):
         UsageTablePoller(dsn=None, sink=_FakeSink())
+
+
+def test_cursor_survives_a_simulated_restart_via_file_store(tmp_path):
+    cursor_path = tmp_path / "cursor.json"
+    fake_conn = _FakeConnection([_ROW_1, _ROW_2])
+    sink = _FakeSink()
+    poller = UsageTablePoller(
+        dsn=None,
+        sink=sink,
+        connect=lambda _dsn: fake_conn,
+        cursor_store=FileCursorStore(cursor_path),
+    )
+
+    poller.run_once()
+
+    # A brand new poller instance, as a restarted process would create,
+    # must resume from the persisted cursor -- not from the beginning.
+    fake_conn_2 = _FakeConnection([])  # nothing new on the real server
+    restarted_poller = UsageTablePoller(
+        dsn=None,
+        sink=_FakeSink(),
+        connect=lambda _dsn: fake_conn_2,
+        cursor_store=FileCursorStore(cursor_path),
+    )
+
+    assert restarted_poller._after == 2

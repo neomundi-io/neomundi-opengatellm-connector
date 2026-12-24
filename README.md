@@ -51,8 +51,8 @@ aggregate-only) and `GET /v1/usage` (REST, daily-aggregated) alternatives.
 
 ## Install
 
-Not published. This is early, private, pre-execution work (evidence
-level **E0** — see [Honest status](#honest-status)). Install from this
+Not published. This is private, pre-publication work (evidence level
+**E2** — see [Honest status](#honest-status)). Install from this
 repository once a tagged version exists:
 
 ```bash
@@ -63,17 +63,22 @@ pip install "git+https://github.com/neomundi-io/neomundi-opengatellm-connector.g
 
 ```python
 from opengatellm_neomundi import UsageTablePoller, MeasurementSink
+from opengatellm_neomundi.cursor_store import FileCursorStore
 
 poller = UsageTablePoller(
-    dsn="postgresql://ro_user:***@host:5432/opengatellm",
+    dsn="postgresql://ro_user:***@host:5432/postgres",  # OpenGateLLM's own default DB name
     sink=MeasurementSink(base_url="https://api.neomundi.io", api_key=...),
+    cursor_store=FileCursorStore("poller_cursor.json"),  # survives a restart
 )
 poller.run_once()
 ```
 
-🔴 **Not yet runnable against a real instance.** No self-hosted OpenGateLLM
-test instance has been stood up yet. This snippet documents the intended
-shape (see `INTEGRATION.yaml`), not a verified behaviour.
+🟢 **Run against a real self-hosted instance, 2026-12-24** — see
+[evidence/e2_qualification_20261224T140600Z.json](evidence/e2_qualification_20261224T140600Z.json)
+and [docs/ARCHITECTURE_DECISION.md](docs/ARCHITECTURE_DECISION.md) §9.
+5/5 synthetic requests measured and submitted; two real bugs were found
+and fixed by this run (a latency-unit assumption, and an `id`-type /
+cursor-indexing assumption) — see [CHANGELOG.md](CHANGELOG.md).
 
 ## Refusals
 
@@ -91,15 +96,17 @@ whichever measurement backend is configured — today the NeoMundi API,
 later (configurably, see [docs/ARCHITECTURE_DECISION.md](docs/ARCHITECTURE_DECISION.md))
 a local `neomundi-autonomous-engine` endpoint speaking the same contract.
 No sampling policy has been decided yet; read the architecture decision
-before pointing this at a busy gateway.
+before pointing this at a busy gateway. The free OVHcloud AI Endpoints
+model used for qualification (Olala-v1.0-mini-7A1B) costs €0 regardless.
 
 ## Honest status
 
 | | |
 |---|---|
-| Offline test suite | 12 tests, green locally (Python 3.12, Windows) — CI matrix (Linux/macOS/Windows × 3.12/3.13) added, not yet confirmed green remotely |
-| Real execution | 0 observations — no test instance deployed yet |
-| Self-hosted OpenGateLLM test instance | Not deployed yet (OVHcloud Public Cloud, pending a scoped provisioning credential — see project tracker) |
+| Offline test suite | 19 tests, green on all 6 CI matrix legs (Linux/macOS/Windows × Python 3.12/3.13) — [run 51533576341](https://github.com/neomundi-io/neomundi-opengatellm-connector/actions/runs/51533576341), 2026-12-24 |
+| Real execution | **5 real observations**, submitted via the NeoMundi service-verification account, 2026-12-24 — see [evidence/e2_qualification_20261224T140600Z.json](evidence/e2_qualification_20261224T140600Z.json) |
+| Independent readback | **Not yet established** — no production-reachable endpoint for re-fetching one observation by `request_id` was found this session (tried and documented in the evidence file); persistence is evidenced by the production API's own 200 response + server-issued `request_id`, not by a second read |
+| Self-hosted OpenGateLLM test instance | **Deployed** — OVHcloud Public Cloud, GRA11, image digest `sha256:963c281a…` (see INTEGRATION.yaml) |
 | Maturity | experimental |
 
 Read [LIMITATIONS.md](LIMITATIONS.md) before drawing a conclusion from

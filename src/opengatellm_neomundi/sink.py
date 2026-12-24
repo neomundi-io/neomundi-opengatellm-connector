@@ -31,7 +31,7 @@ class _NeoMundiClientLike(Protocol):
 class SubmissionResult:
     """Outcome of attempting to submit one UsageRow."""
 
-    row_id: str
+    row_id: int
     submitted: bool
     request_id: str | None
     reason: str | None  # set when submitted is False
@@ -72,13 +72,15 @@ class MeasurementSink:
                 reason="no_token_usage_reported_by_provider",
             )
 
-        # latency unit: OpenGateLLM's `usage.latency` column unit has not
-        # been confirmed against a running instance (seconds vs
-        # milliseconds) -- see docs/ARCHITECTURE_DECISION.md §2/"Not
-        # verified". Converting as-if-seconds here is a placeholder, not a
-        # verified conversion: do not trust a submitted latency_ms until
-        # this is checked against real rows.
-        latency_ms = row.latency * 1000.0
+        # latency unit: CONFIRMED milliseconds, 2026-12-24, against a real
+        # self-hosted instance -- 5 real requests measured client-side at
+        # 2.23s/2.86s/6.62s/8.83s/9.06s read back from `usage.latency` as
+        # 2234/2857/6623/8825/9063. No conversion needed; a previous
+        # revision of this file wrongly multiplied by 1000 on the
+        # unverified assumption of seconds -- see
+        # docs/ARCHITECTURE_DECISION.md §2 and QUALIFICATION_PLAN.md for
+        # the correction record.
+        latency_ms = row.latency
 
         with self._client_factory() as client:
             # Deliberately no llm_prompt / llm_response: OpenGateLLM never

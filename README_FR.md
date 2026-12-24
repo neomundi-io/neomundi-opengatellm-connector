@@ -78,7 +78,7 @@ test OpenGateLLM auto-hébergée n'a encore été déployée.
 
 | | |
 |---|---|
-| Suite de tests hors ligne | 12 tests, verts en local (Python 3.12, Windows) — matrice CI ajoutée, pas encore confirmée verte à distance |
+| Suite de tests hors ligne | 12 tests, verts sur les 6 déclinaisons de la matrice CI (Linux/macOS/Windows × Python 3.12/3.13) — [run 51533576341](https://github.com/neomundi-io/neomundi-opengatellm-connector/actions/runs/51533576341), 2026-12-24 |
 | Exécution réelle | 0 observation — aucune instance de test déployée |
 | Instance OpenGateLLM auto-hébergée | Pas encore déployée (OVHcloud Public Cloud, en attente d'un identifiant de provisionnement scopé) |
 | Maturité | experimental |
