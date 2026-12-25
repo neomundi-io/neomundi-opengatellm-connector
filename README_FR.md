@@ -1,91 +1,43 @@
-<div align="center">
-
-[![English](https://img.shields.io/badge/EN-English-2563eb?style=flat-square)](README.md) · [![Français](https://img.shields.io/badge/FR-Fran%C3%A7ais-6b7280?style=flat-square)](README_FR.md)
-
 # OpenGateLLM × NeoMundi
 
-**Un connecteur externe et non intrusif qui transforme la table `usage`
-d'OpenGateLLM en mesures comportementales signées et vérifiables
-indépendamment — aucune modification du cœur d'OpenGateLLM.**
+[English](README.md) · [Cas d’usage](docs/USE_CASE_DRAFT.md) · [Résultats détaillés](docs/EXPERIMENTATION_MATRIX.md) · [Limites](LIMITATIONS.md)
 
-**[Ce que c'est](#ce-que-c-est)** · **[Ce que ce n'est pas](#ce-que-ce-n-est-pas)** · **[Décision d'architecture](docs/ARCHITECTURE_DECISION.md)** · **[Limites](LIMITATIONS.md)** · **[État](#état-honnête)**
+**OpenGateLLM achemine les requêtes vers les modèles. NeoMundi aide à documenter ce qui s’est passé et à repérer les réponses à revoir.** Nous avons testé la passerelle open source sur une instance auto-hébergée, avec des questions synthétiques. Le service institutionnel Albert API est hors du périmètre de ces essais, qui ont été menés par NeoMundi.
 
-</div>
+## Deux façons de mesurer
 
----
+| Mode | Ce qu’on obtient |
+| --- | --- |
+| **Connecteur en lecture seule** | Il relit les métadonnées des requêtes réussies dans la table PostgreSQL `usage` après leur exécution. Le routage, les jetons et la latence peuvent être associés à une observation NeoMundi. La qualification E2 a soumis cinq observations réelles et retrouvé les cinq dans l’API de mesure. |
+| **Banc d’essai sur les réponses** | Un script séparé collecte les questions et réponses synthétiques. NeoMundi compare les réponses et signale les affirmations à vérifier. Quand un document de référence est fourni, l’évaluation peut citer le passage de la réponse qui manque d’appui. |
 
-🔴 **Dépôt privé de préparation de pilote.** Ce connecteur cible
-[OpenGateLLM](https://github.com/etalab-ia/OpenGateLLM), le moteur open
-source derrière Albert API de la DINUM, en préparation d'une proposition
-de pilote. **Aucune affirmation ici ne porte sur l'instance institutionnelle
-Albert API** — tout est construit et qualifié contre une instance
-OpenGateLLM auto-hébergée de test, avec des données synthétiques. La DINUM
-n'est pas présentée comme partenaire à ce stade ; ce dépôt n'en est pas la
-preuve.
+[Preuve de qualification E2](evidence/e2_qualification_20261224T140600Z.json) · [Architecture](docs/ARCHITECTURE_DECISION.md)
 
-## Ce que c'est
+## Quatre cas d’usage testés
 
-Un connecteur qui observe les interactions LLM **après** leur exécution
-par OpenGateLLM, en lisant la table Postgres durable `usage` d'OpenGateLLM
-(une ligne par requête terminée : `request_id`, `router_name`,
-`provider_model_name`, `latency`, `ttft`, comptages de jetons, `cost`,
-`kwh`, `kgco2eq`) via un rôle de base de données en lecture seule, et en
-soumettant chaque nouvelle ligne comme une mesure NeoMundi signée. Il pilote
-le contrat de mesure `neomundi` (l'interface JSON RGC déjà partagée par les
-produits NeoMundi) et n'en réimplémente rien. Voir
-[docs/ARCHITECTURE_DECISION.md](docs/ARCHITECTURE_DECISION.md) pour les
-raisons de ce choix face aux alternatives d'OpenGateLLM (`/metrics`
-Prometheus, agrégé uniquement ; `GET /v1/usage`, REST, agrégé par jour).
+| Question | Ce que l’essai a mis en évidence |
+| --- | --- |
+| **RSA · Quelles pièces fournir ?** | Sur huit réponses à la même question, six ont été signalées. La lecture des réponses a confirmé que trois d’entre elles donnaient des numéros Cerfa différents pour un même formulaire. [Données](experiments/20261224_stability/) |
+| **France Travail · Quels droits et quels montants ?** | Trente réponses sur cinq situations synthétiques. Pour le cumul emploi-chômage, six réponses à la même question ont donné des indications incompatibles, dont une annonçant la suppression de l’allocation. [Données](experiments/20261224_france_travail/) |
+| **Impôts · Une affirmation est-elle étayée par la source ?** | Trente réponses ont été signalées. Sur un cas de prélèvement à la source, l’évaluateur documentaire a isolé une date et une référence de décret que le document fourni n’étayait pas. [Données](experiments/20261225_impots/) |
+| **Santé · Un remboursement est-il expliqué de façon cohérente ?** | Trente réponses ont été signalées. Une même réponse sur les indemnités journalières donnait trois plafonds contradictoires. Certains résultats d’ancrage étaient partiels. [Données](experiments/20261225_sante/) |
 
-## Ce que ce n'est pas
+## Ce que NeoMundi améliore
 
-- **Pas une modification d'OpenGateLLM.** Aucun fichier d'OpenGateLLM n'est
-  modifié. Le connecteur est un client externe, en lecture seule, d'une
-  seule table.
-- **Pas un évaluateur.** Il transporte des mesures, il ne les interprète pas.
-- **Pas un traceur.** Il n'existe aucune voie « trace seule » : clore une
-  mesure est une observation facturée.
-- **Pas un vérificateur de vérité.** NeoMundi vérifie l'intégrité et
-  l'authenticité, pas si une réponse était correcte — et OpenGateLLM ne
-  stocke jamais le texte des prompts ou des réponses nulle part dans sa
-  propre pile, donc toute affirmation au niveau du contenu est hors de
-  portée de ce connecteur par construction, pas par omission.
-- **Pas la preuve d'un pilote Albert API.** La DINUM n'est pas présentée
-  comme partenaire ; l'instance institutionnelle Albert API n'est jamais
-  ciblée.
+Sur une réponse France Travail déjà identifiée comme problématique, l’évaluation générique a produit un score de factualité. Avec le texte de référence, l’évaluateur documentaire a isolé **dix affirmations non étayées**, avec des extraits à vérifier. Un relecteur peut ainsi retrouver ce qu’il doit contrôler. L’essai mesure ce gain de diagnostic. Il n’évalue pas une correction des réponses du modèle. [Comparaison avec et sans référence](docs/EXPERIMENTATION_MATRIX.md#7-activating-cohere-document-grounding--sharper-cited-detection)
 
-## Installation
+Un signal mérite une relecture. Ces essais bornés documentent un modèle et une instance de test. Les textes de réponse passent par le banc d’essai séparé : le connecteur `usage` lit uniquement les métadonnées disponibles. [Limites et portée](LIMITATIONS.md)
 
-Non publié. Travail précoce, privé, pré-exécution (niveau de preuve
-**E0** — voir [État honnête](#état-honnête)).
+## Essayer le connecteur
 
-## Démarrage rapide
+Python 3.12 ou 3.13. La version expérimentale s’installe depuis le dépôt.
 
-```python
-from opengatellm_neomundi import UsageTablePoller, MeasurementSink
-
-poller = UsageTablePoller(
-    dsn="postgresql://ro_user:***@host:5432/opengatellm",
-    sink=MeasurementSink(base_url="https://api.neomundi.io", api_key=...),
-)
-poller.run_once()
+```bash
+python -m pip install git+https://github.com/neomundi-io/neomundi-opengatellm-connector.git
 ```
 
-🔴 **Pas encore exécutable contre une instance réelle.** Aucune instance de
-test OpenGateLLM auto-hébergée n'a encore été déployée.
+[Exemple hors ligne](examples/01_dry_run.py) · [Notebook de démarrage](notebooks/quickstart.ipynb) · [Catalogue des connecteurs](https://github.com/neomundi-io/neomundi-integrations/blob/main/CATALOG_FR.md#opengatellm)
 
-## État honnête
+Pour les appels réels, configurez un rôle PostgreSQL en lecture seule, un curseur persistant et vos identifiants NeoMundi. Chaque observation soumise est une mesure facturable. [Configuration et qualification](docs/QUALIFICATION_PLAN.md)
 
-| | |
-|---|---|
-| Suite de tests hors ligne | 12 tests, verts sur les 6 déclinaisons de la matrice CI (Linux/macOS/Windows × Python 3.12/3.13) — [run 51533576341](https://github.com/neomundi-io/neomundi-opengatellm-connector/actions/runs/51533576341), 2026-12-24 |
-| Exécution réelle | 0 observation — aucune instance de test déployée |
-| Instance OpenGateLLM auto-hébergée | Pas encore déployée (OVHcloud Public Cloud, en attente d'un identifiant de provisionnement scopé) |
-| Maturité | experimental |
-
-Lire [LIMITATIONS.md](LIMITATIONS.md) avant de tirer une conclusion de quoi
-que ce soit dans ce dépôt.
-
-## Licence
-
-Apache-2.0. Voir [LICENSE](LICENSE).
+Licence [Apache-2.0](LICENSE).

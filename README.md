@@ -1,118 +1,43 @@
-<div align="center">
-
-[![English](https://img.shields.io/badge/EN-English-2563eb?style=flat-square)](README.md) · [![Français](https://img.shields.io/badge/FR-Fran%C3%A7ais-6b7280?style=flat-square)](README_FR.md)
-
 # OpenGateLLM × NeoMundi
 
-**An external, non-intrusive connector that turns OpenGateLLM's own `usage` table into signed, independently verifiable behavioural measurements — zero changes to OpenGateLLM's core.**
+[Français](README_FR.md) · [Use cases](docs/USE_CASE_DRAFT.md) · [Experiment results](docs/EXPERIMENTATION_MATRIX.md) · [Limitations](LIMITATIONS.md)
 
-**[What this is](#what-this-is)** · **[What it is not](#what-it-is-not)** · **[Architecture decision](docs/ARCHITECTURE_DECISION.md)** · **[Limitations](LIMITATIONS.md)** · **[Experimentation matrix](docs/EXPERIMENTATION_MATRIX.md)** · **[Status](#honest-status)**
+**OpenGateLLM routes requests to models. NeoMundi helps document what happened and identify answers that need review.** NeoMundi tested the open-source gateway on a self-hosted instance using synthetic questions. The institutional Albert API service was outside the scope of these NeoMundi-run tests.
 
-</div>
+## Two ways to measure
 
----
+| Mode | What it provides |
+| --- | --- |
+| **Read-only connector** | Reads metadata for completed requests from the PostgreSQL `usage` table after execution. Routing, token counts and latency can be associated with a NeoMundi observation. The E2 qualification submitted five real observations and retrieved all five from the measurement API. |
+| **Content test harness** | A separate script collects synthetic prompts and responses. NeoMundi evaluates the responses and flags claims for review. With a reference document, the evaluator can quote claims in the answer that the document does not support. |
 
-🔴 **Private pilot-preparation repository.** This connector targets
-[OpenGateLLM](https://github.com/etalab-ia/OpenGateLLM), the open-source
-engine behind DINUM's Albert API, as groundwork for a pilot proposal. **No
-claim here concerns the institutional Albert API instance** — everything
-is built and qualified against a self-hosted OpenGateLLM test instance,
-with synthetic data. DINUM is not a partner at this stage; this repository
-is not evidence of one.
+[E2 qualification record](evidence/e2_qualification_20261224T140600Z.json) · [Architecture](docs/ARCHITECTURE_DECISION.md)
 
-## What this is
+## Four tested use cases
 
-A connector that observes LLM interactions **after** OpenGateLLM has
-already executed them, by reading OpenGateLLM's own durable Postgres
-`usage` table (one row per completed request: `request_id`, `router_name`,
-`provider_model_name`, `latency`, `ttft`, token counts, `cost`, `kwh`,
-`kgco2eq`) through a read-only database role, and submitting each new row
-as a signed NeoMundi measurement. It drives the `neomundi` measurement
-contract (the RGC JSON interface already shared across NeoMundi's
-products) and reimplements nothing of it. See
-[docs/ARCHITECTURE_DECISION.md](docs/ARCHITECTURE_DECISION.md) for why this
-attachment point was chosen over OpenGateLLM's `/metrics` (Prometheus,
-aggregate-only) and `GET /v1/usage` (REST, daily-aggregated) alternatives.
+| Question | What the test showed |
+| --- | --- |
+| **RSA welfare benefits · Which documents are required?** | Six of eight answers to an identical question were flagged. Reading the responses confirmed that three answers cited different form numbers for the same form. [Data](experiments/20261224_stability/) |
+| **France Travail · What is someone entitled to?** | Thirty answers across five synthetic situations. Six answers to the question on working while receiving benefits gave conflicting guidance, including an answer that said payments would stop completely. [Data](experiments/20261224_france_travail/) |
+| **Income tax · Is a claim supported by the reference?** | All 30 answers were flagged. In a withholding case, the document evaluator isolated a date and a decree citation that the supplied source did not support. [Data](experiments/20261225_impots/) |
+| **Health reimbursement · Is the explanation consistent?** | All 30 answers were flagged. One answer on daily sick-leave benefits gave three inconsistent caps. Some grounding results were partial. [Data](experiments/20261225_sante/) |
 
-## What it is not
+## What NeoMundi improves
 
-- **Not a modification of OpenGateLLM.** No file inside OpenGateLLM is
-  changed. The connector is an external, read-only client of one table.
-- **Not an evaluator.** It transports measurements; it does not interpret
-  them.
-- **Not a tracer.** There is no trace-only route: closing a measurement is
-  a billed observation.
-- **Not a truth checker.** NeoMundi verifies integrity and authenticity,
-  not whether an answer was correct — and OpenGateLLM never stores prompt
-  or completion text anywhere in its own stack, so content-level claims
-  are out of reach for this connector by construction, not by omission.
-- **Not proof of an Albert API pilot.** DINUM is not presented as a
-  partner; the institutional Albert API instance is never targeted.
+On a France Travail answer already identified as problematic, the generic evaluator returned a factuality score. With a reference document, the document evaluator identified **ten unsupported claims**, with excerpts a reviewer could check. This demonstrates more specific diagnosis. The experiment did not evaluate a correction to the model’s answers. [Comparison with and without a reference](docs/EXPERIMENTATION_MATRIX.md#7-activating-cohere-document-grounding--sharper-cited-detection)
 
-## Install
+A flag is a prompt for review. These bounded tests document one model and one test instance. Response text is collected by the separate test harness. The `usage` connector reads available metadata only. [Scope and limitations](LIMITATIONS.md)
 
-Not published. This is private, pre-publication work (evidence level
-**E2** — see [Honest status](#honest-status)). Install from this
-repository once a tagged version exists:
+## Try the connector
+
+Use Python 3.12 or 3.13. Install the experimental package from this repository.
 
 ```bash
-pip install "git+https://github.com/neomundi-io/neomundi-opengatellm-connector.git@<tag>"
+python -m pip install git+https://github.com/neomundi-io/neomundi-opengatellm-connector.git
 ```
 
-## Quickstart
+[Offline example](examples/01_dry_run.py) · [Quickstart notebook](notebooks/quickstart.ipynb) · [Connector catalogue](https://github.com/neomundi-io/neomundi-integrations/blob/main/CATALOG.md#opengatellm)
 
-```python
-from opengatellm_neomundi import UsageTablePoller, MeasurementSink
-from opengatellm_neomundi.cursor_store import FileCursorStore
+For live calls, configure a read-only PostgreSQL role, a persistent cursor and your NeoMundi credentials. Each submitted observation is a billable measurement. [Configuration and qualification](docs/QUALIFICATION_PLAN.md)
 
-poller = UsageTablePoller(
-    dsn="postgresql://ro_user:***@host:5432/postgres",  # OpenGateLLM's own default DB name
-    sink=MeasurementSink(base_url="https://api.neomundi.io", api_key=...),
-    cursor_store=FileCursorStore("poller_cursor.json"),  # survives a restart
-)
-poller.run_once()
-```
-
-🟢 **Run against a real self-hosted instance, 2026-12-24** — see
-[evidence/e2_qualification_20261224T140600Z.json](evidence/e2_qualification_20261224T140600Z.json)
-and [docs/ARCHITECTURE_DECISION.md](docs/ARCHITECTURE_DECISION.md) §9.
-5/5 synthetic requests measured and submitted; two real bugs were found
-and fixed by this run (a latency-unit assumption, and an `id`-type /
-cursor-indexing assumption) — see [CHANGELOG.md](CHANGELOG.md).
-
-## Refusals
-
-| Situation | What happens |
-|---|---|
-| A `usage` row carries no token counts (provider reported none) | Nothing submitted, nothing estimated |
-| The call never completed (OpenGateLLM only writes `usage` rows for successes) | Absent from what this connector can measure — not silently zeroed |
-| Read-only DB connection unreachable | Failure reported, no partial/estimated batch submitted |
-| Measurement backend unreachable | Poll cursor does not advance; same rows retried next cycle |
-
-## What it costs
-
-🔴 **Every submitted observation is a billed measurement** against
-whichever measurement backend is configured — today the NeoMundi API,
-later (configurably, see [docs/ARCHITECTURE_DECISION.md](docs/ARCHITECTURE_DECISION.md))
-a local `neomundi-autonomous-engine` endpoint speaking the same contract.
-No sampling policy has been decided yet; read the architecture decision
-before pointing this at a busy gateway. The free OVHcloud AI Endpoints
-model used for qualification (Olala-v1.0-mini-7A1B) costs €0 regardless.
-
-## Honest status
-
-| | |
-|---|---|
-| Offline test suite | 19 tests, green on all 6 CI matrix legs (Linux/macOS/Windows × Python 3.12/3.13) — [run 51533576341](https://github.com/neomundi-io/neomundi-opengatellm-connector/actions/runs/51533576341), 2026-12-24 |
-| Real execution | **5 real observations**, submitted via the NeoMundi service-verification account, 2026-12-24 — see [evidence/e2_qualification_20261224T140600Z.json](evidence/e2_qualification_20261224T140600Z.json) |
-| Independent readback | **Not yet established** — no production-reachable endpoint for re-fetching one observation by `request_id` was found this session (tried and documented in the evidence file); persistence is evidenced by the production API's own 200 response + server-issued `request_id`, not by a second read |
-| Self-hosted OpenGateLLM test instance | **Deployed** — OVHcloud Public Cloud, GRA11, image digest `sha256:963c281a…` (see INTEGRATION.yaml) |
-| Maturity | experimental |
-
-Read [LIMITATIONS.md](LIMITATIONS.md) before drawing a conclusion from
-anything in this repository.
-
-## License
-
-Apache-2.0. See [LICENSE](LICENSE). (This repository is currently private;
-the license is set now so nothing has to change if and when it is opened.)
+[Apache-2.0 license](LICENSE).
