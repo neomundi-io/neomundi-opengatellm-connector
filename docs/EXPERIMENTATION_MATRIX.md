@@ -400,6 +400,41 @@ multiple distinct realistic situations within a domain, which is the
 stronger, harder-to-dismiss claim a skeptical reviewer would ask for after
 seeing Experiment 2 alone.
 
+## 7. Activating Cohere document-grounding — sharper, cited detection
+
+Dated 2026-12-25. NeoMundi's `govern()` accepts an optional `documents`
+parameter (`[{title, text}]`) that routes the call through a Cohere-powered
+documentary judge (`command-a-03-2025`), already proven in
+`neomundi-use-cases/evidence/cohere-document-grounding` (detection rose
+from 4/6 to 6/6 on that corpus when grounding was added, at the cost of
+one false alarm on 6). Tested here before deciding whether to use it for
+the next domain, per Sébastien's explicit request to check usefulness
+before activating.
+
+**Test**: the known-wrong France Travail response from Experiment 6
+(licenciement économique, run 4 — "Durée maximale... 12 mois (soit 182
+jours)") submitted twice: once as before (no `documents`), once with the
+real Unédic rule (548 jours / ~18 mois) supplied as a single reference
+document.
+
+**Result**: without grounding, the call returns `factual_hallucination_score:
+1.00` — a single opaque number. With grounding, `grounding_score: 0.0`,
+`is_grounded: false`, and **10 specific, quoted `ungrounded_claims`** —
+including the exact wrong sentence found manually, plus several further
+errors the manual review had not caught (e.g. an invented "12 semaines
+d'inscriptions actives" waiting period that does not exist in the real
+rules, and a fabricated "3 à 4 mois" delay before the first payment).
+
+**Limit, stated plainly**: with `documents` supplied, this same call's
+`governance.decision_basis` became `incomplete_measurement` — the generic
+hallucination evaluator was not computed alongside the documentary one.
+Grounding trades the generic score for a sharper, citable one in the same
+call; it does not add to it for free.
+
+**Decision**: useful, activated going forward — the next domain
+(impôts / DGFiP) is run with `documents` supplied per call wherever a
+single, sourced rule can ground the question being asked.
+
 ## What this experimentation program does not establish
 
 - Nothing here is evidence about the institutional Albert API instance.
