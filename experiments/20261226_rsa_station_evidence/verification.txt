@@ -1,0 +1,24 @@
+Dossier de preuve : evidence-rsa-station.zip
+empreinte de l archive : 82bb33dd78d379743da210f25999fda1ae1857ced013ef88476e44db6d6efb3c
+
+[PASS      ] aucun membre ne sort du repertoire cible
+[PASS      ] integrite interne du ZIP
+[PASS      ] membres attendus par le schema neomundi.evidence.dossier/1
+[PASS      ] empreintes des 6 membres declares
+[PASS      ] chaque membre est couvert par une empreinte
+[PASS      ] concordance manifeste / dossier
+[PASS      ] coherence des decomptes declares - 16 items, et 5 decompte(s) declare(s) concordent
+[PASS      ] referentiels livres conformes aux declares - 2 empreinte(s) recalculee(s)
+[PASS      ] empreinte canonique recalculee depuis l archive - 16/16 items : le contenu livre produit l empreinte declaree
+[PASS      ] empreinte presente dans la charge signee - 16/16 items
+[PASS      ] identifiant de requete concordant - 16 items
+[PASS      ] aucun item en double - 16 identifiants distincts
+[PASS      ] signatures Ed25519 des items - 16/16 verifiees avec une cle hors de l archive (issuer-jwks.json)
+[NOT TESTED] relecture juridique des correspondances - 0 relue(s) sur 1. Hors de portee de toute verification technique : une empreinte qui concorde n etablit AUCUNE validite juridique.
+[PASS      ] ancrage au niveau du dossier - attestation detachee Ed25519/JWS verifiee : la signature, l identite de confiance et la concordance avec les octets de l archive sont les trois PASS. La COMPOSITION du dossier est donc etablie -- retirer, substituer ou ajouter une observation change les octets de l archive et rompt cette attestation, quels que soient les decomptes declares. N etablit NI l exhaustivite des interactions du systeme observe, NI la verite des reponses, NI la validite juridique des correspondances, NI aucune conformite ou certification.
+[PASS      ] aucun secret ni chemin de machine dans l archive
+[NOT TESTED] origine et horodatage de l archive - hors de portee de toute verification locale : aucune signature tierce, aucun ancrage exterieur. `recorded_at` est declare par l appelant.
+
+BILAN : 15 PASS, 0 FAIL, 2 NOT TESTED
+
+MODE STRICT : toutes les garanties requises sont demontrees.

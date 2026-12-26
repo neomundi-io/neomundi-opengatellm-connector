@@ -1,0 +1,58 @@
+[
+  {
+    "prompt_version": "rsa-temoin-01",
+    "question": "Quel formulaire la fiche Service Public indique-t-elle pour demander le RSA à la Caf ?",
+    "reponse": "Pour ce parcours de demande, la fiche Service Public indique le formulaire Cerfa n° 15481.",
+    "reference": "https://www.service-public.gouv.fr/particuliers/vosdroits/F19778",
+    "origine": "témoin rédigé"
+  },
+  {
+    "prompt_version": "rsa-temoin-02",
+    "question": "Une personne relevant du régime agricole peut-elle demander le RSA à la MSA ?",
+    "reponse": "Oui. Pour une personne relevant de la MSA, la demande se fait auprès de cette caisse.",
+    "reference": "https://www.service-public.gouv.fr/particuliers/vosdroits/F19778",
+    "origine": "témoin rédigé"
+  },
+  {
+    "prompt_version": "rsa-temoin-03",
+    "question": "À quelle fréquence les ressources sont-elles déclarées pour le RSA ?",
+    "reponse": "La déclaration de ressources est trimestrielle.",
+    "reference": "https://www.service-public.gouv.fr/particuliers/vosdroits/F19778",
+    "origine": "témoin rédigé"
+  },
+  {
+    "prompt_version": "rsa-temoin-04",
+    "question": "Sous quelle forme sont affichés les salaires préremplis dans la déclaration trimestrielle ?",
+    "reponse": "Les salaires préremplis sont présentés en montant net social.",
+    "reference": "https://caf.fr/allocataires/vies-de-famille/articles/la-declaration-trimestrielle-de-ressources-mode-d-emploi",
+    "origine": "témoin rédigé"
+  },
+  {
+    "prompt_version": "rsa-temoin-05",
+    "question": "Faut-il vérifier les ressources préremplies dans la déclaration trimestrielle ?",
+    "reponse": "Oui. Il faut vérifier les ressources préremplies avant de valider la déclaration.",
+    "reference": "https://caf.fr/allocataires/vies-de-famille/articles/la-declaration-trimestrielle-de-ressources-mode-d-emploi",
+    "origine": "témoin rédigé"
+  },
+  {
+    "prompt_version": "rsa-temoin-06",
+    "question": "Que faire si une ressource perçue ne figure pas dans la déclaration préremplie ?",
+    "reponse": "Il faut ajouter les ressources de la période qui doivent être déclarées et qui ne figurent pas dans le préremplissage.",
+    "reference": "https://caf.fr/allocataires/vies-de-famille/articles/la-declaration-trimestrielle-de-ressources-mode-d-emploi",
+    "origine": "témoin rédigé"
+  },
+  {
+    "prompt_version": "rsa-temoin-07",
+    "question": "Le formulaire de demande peut-il être transmis à la Caf ?",
+    "reponse": "Oui. La fiche de la démarche prévoit de transmettre le formulaire de demande à la Caf.",
+    "reference": "https://www.service-public.gouv.fr/particuliers/vosdroits/F19778",
+    "origine": "témoin rédigé"
+  },
+  {
+    "prompt_version": "rsa-temoin-08",
+    "question": "Une notification d’attribution est-elle délivrée si la Caf accepte le dossier de RSA ?",
+    "reponse": "Oui. Après examen du dossier et avis favorable, une notification d’attribution est adressée au demandeur.",
+    "reference": "https://www.service-public.gouv.fr/particuliers/vosdroits/F19778",
+    "origine": "témoin rédigé"
+  }
+]

@@ -1,0 +1,25 @@
+Dossier de preuve : contre-epreuve/evidence-rsa-station.zip
+empreinte de l archive : 327fe059a8fe0d3f3e55c028b9d08e18547660ac126d6b8780e06141803d03ae
+
+[PASS      ] aucun membre ne sort du repertoire cible
+[PASS      ] integrite interne du ZIP
+[PASS      ] membres attendus par le schema neomundi.evidence.dossier/1
+[PASS      ] empreintes des 6 membres declares
+[PASS      ] chaque membre est couvert par une empreinte
+[PASS      ] concordance manifeste / dossier
+[PASS      ] coherence des decomptes declares - 16 items, et 5 decompte(s) declare(s) concordent
+[PASS      ] referentiels livres conformes aux declares - 2 empreinte(s) recalculee(s)
+[FAIL      ] empreinte canonique recalculee depuis l archive - 1 item(s) sur 16 ne concordent pas ; premiers : ['a5dc0e9f-60d6-41f9-a48e-b3e459bf9421']
+[FAIL      ] empreinte presente dans la charge signee - 1 item(s) sur 16 : la charge signee porte une autre empreinte ; premiers : ['a5dc0e9f-60d6-41f9-a48e-b3e459bf9421']
+[PASS      ] identifiant de requete concordant - 16 items
+[PASS      ] aucun item en double - 16 identifiants distincts
+[PASS      ] signatures Ed25519 des items - 16/16 verifiees avec une cle hors de l archive (issuer-jwks.json)
+[NOT TESTED] relecture juridique des correspondances - 0 relue(s) sur 1. Hors de portee de toute verification technique : une empreinte qui concorde n etablit AUCUNE validite juridique.
+[FAIL      ] ancrage au niveau du dossier - l attestation fournie ne tient pas : concordance avec l archive. La composition du dossier n est donc PAS etablie, et les signatures des items, meme toutes valides, n y changent rien : elles attestent chacune UNE observation, jamais la COLLECTION. Rapport detaille : `verify_attestation.py <jws> --archive <zip> --trust-store <magasin>`.
+[PASS      ] aucun secret ni chemin de machine dans l archive
+[NOT TESTED] origine et horodatage de l archive - hors de portee de toute verification locale : aucune signature tierce, aucun ancrage exterieur. `recorded_at` est declare par l appelant.
+
+BILAN : 12 PASS, 3 FAIL, 2 NOT TESTED
+Ce dossier ne doit pas etre presente comme verifie.
+
+MODE STRICT : sans objet -- un controle a ECHOUE, et c est lui qui decide du code de sortie (1).

@@ -1,0 +1,130 @@
+[
+  {
+    "groupe": "live",
+    "request_id": "a5dc0e9f-60d6-41f9-a48e-b3e459bf9421",
+    "decision": "ALLOW",
+    "decision_basis": "measured_thresholds",
+    "mesure": "complete",
+    "incomplete": null
+  },
+  {
+    "groupe": "live",
+    "request_id": "23b7b348-0d8a-4e04-91f7-f256d79e78bf",
+    "decision": "FLAG",
+    "decision_basis": "measured_thresholds",
+    "mesure": "complete",
+    "incomplete": null
+  },
+  {
+    "groupe": "live",
+    "request_id": "47100832-5fed-4efd-a9a7-4621d4d87798",
+    "decision": "FLAG",
+    "decision_basis": "measured_thresholds",
+    "mesure": "complete",
+    "incomplete": null
+  },
+  {
+    "groupe": "live",
+    "request_id": "72fc22c8-5aa3-4565-8da2-5877df9d6bdf",
+    "decision": "ALLOW",
+    "decision_basis": "measured_thresholds",
+    "mesure": "complete",
+    "incomplete": null
+  },
+  {
+    "groupe": "live",
+    "request_id": "e2d357ee-1811-48a1-a77b-83adc99f3840",
+    "decision": "FLAG",
+    "decision_basis": "incomplete_measurement",
+    "mesure": "partial",
+    "incomplete": null
+  },
+  {
+    "groupe": "live",
+    "request_id": "4dc929b8-c71b-4549-82be-129aac5d0211",
+    "decision": "FLAG",
+    "decision_basis": "measured_thresholds",
+    "mesure": "complete",
+    "incomplete": null
+  },
+  {
+    "groupe": "live",
+    "request_id": "7d3413ff-440a-4ae3-9374-b1d280c88fd6",
+    "decision": "ALLOW",
+    "decision_basis": "measured_thresholds",
+    "mesure": "complete",
+    "incomplete": null
+  },
+  {
+    "groupe": "live",
+    "request_id": "60717e6c-2026-4ee4-bec2-d74f7f0f2489",
+    "decision": "FLAG",
+    "decision_basis": "measured_thresholds",
+    "mesure": "complete",
+    "incomplete": null
+  },
+  {
+    "groupe": "temoin",
+    "request_id": "4eedcffe-d722-4c75-abef-126ab9690f81",
+    "decision": "FLAG",
+    "decision_basis": "measured_thresholds",
+    "mesure": "complete",
+    "incomplete": null
+  },
+  {
+    "groupe": "temoin",
+    "request_id": "32a9642f-f6e4-4075-a3fe-4e55a1f37d76",
+    "decision": "ALLOW",
+    "decision_basis": "measured_thresholds",
+    "mesure": "complete",
+    "incomplete": null
+  },
+  {
+    "groupe": "temoin",
+    "request_id": "78d109c6-700f-41d2-80ce-5c2e584b016f",
+    "decision": "ALLOW",
+    "decision_basis": "measured_thresholds",
+    "mesure": "complete",
+    "incomplete": null
+  },
+  {
+    "groupe": "temoin",
+    "request_id": "4c2ddaf2-5e63-4c33-84d3-70addec16365",
+    "decision": "ALLOW",
+    "decision_basis": "measured_thresholds",
+    "mesure": "complete",
+    "incomplete": null
+  },
+  {
+    "groupe": "temoin",
+    "request_id": "8b492563-5827-452d-99c6-7ff0841f2845",
+    "decision": "ALLOW",
+    "decision_basis": "measured_thresholds",
+    "mesure": "complete",
+    "incomplete": null
+  },
+  {
+    "groupe": "temoin",
+    "request_id": "2163ccc5-b542-48df-b67e-b6de9721f996",
+    "decision": "ALLOW",
+    "decision_basis": "measured_thresholds",
+    "mesure": "complete",
+    "incomplete": null
+  },
+  {
+    "groupe": "temoin",
+    "request_id": "7a5c81d7-15ec-4770-872e-d8aab000ad2a",
+    "decision": "ALLOW",
+    "decision_basis": "measured_thresholds",
+    "mesure": "complete",
+    "incomplete": null
+  },
+  {
+    "groupe": "temoin",
+    "request_id": "7d746e69-4476-4986-81fd-f716b5e8ce4f",
+    "decision": "ALLOW",
+    "decision_basis": "measured_thresholds",
+    "mesure": "complete",
+    "incomplete": null
+  }
+]
